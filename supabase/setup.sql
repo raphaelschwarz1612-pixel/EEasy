@@ -11,6 +11,10 @@ create table if not exists public.progress (
 
 alter table public.progress enable row level security;
 
+-- Newer Supabase projects don't give signed-in users table access automatically.
+-- The policies below still limit each user to their own row.
+grant select, insert, update on table public.progress to authenticated;
+
 -- Signed-in users can see everyone's username and XP (for the leaderboard).
 drop policy if exists "Signed-in users can read progress" on public.progress;
 create policy "Signed-in users can read progress"
