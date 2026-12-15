@@ -138,6 +138,8 @@
         '<div class="form-group"><label for="auth-pass">Password</label><input id="auth-pass" type="password" autocomplete="' + (signup ? 'new-password' : 'current-password') + '" placeholder="At least 6 characters" required></div>' +
         '<button type="submit" class="btn-block"' + (a.busy ? ' disabled' : '') + '>' + (a.busy ? 'Please wait…' : (signup ? 'Create account' : 'Sign in')) + '</button>' +
       '</form>' +
+      '<div class="auth-or"><span>or</span></div>' +
+      '<button class="btn-block btn-secondary" data-action="open-game">🎉 Play Word Party (no account needed)</button>' +
     '</div></div>';
   }
 
@@ -213,7 +215,7 @@
     const seed = dayKey().split('-').join('');
     const wotd = WORDS[Number(seed) % WORDS.length];
 
-    let html = '<div class="grid">' +
+    let html = renderStartTiles() + '<div class="grid">' +
       metric('📚 Words known', known, 'of ' + WORDS.length, learning + ' still learning') +
       metric('✅ Quiz average', avg === null ? '—' : avg + '%', '', quizzes.length + ' quiz' + (quizzes.length === 1 ? '' : 'zes') + ' taken') +
       metric('🔥 Day streak', streak, streak === 1 ? 'day' : 'days', streak ? 'Learn today to keep it going' : 'Learn today to start one') +
@@ -517,6 +519,21 @@
     main.innerHTML = html;
   }
 
+  // ---------- start tiles (everything reachable from the main tab) ----------
+
+  function renderStartTiles() {
+    const tiles = [
+      ['🃏', 'Flashcards', 'Learn new words', 'data-action="tab" data-tab="cards"'],
+      ['✅', 'Quiz', '10 short questions', 'data-action="tab" data-tab="quiz"'],
+      ['📖', 'Word list', 'Search all words', 'data-action="tab" data-tab="words"'],
+      ['🎉', 'Party game', 'Play with 1–4 friends', 'data-action="open-game"']
+    ];
+    return '<div class="start-tiles">' + tiles.map(function (t) {
+      return '<button class="start-tile" ' + t[3] + '><span class="start-ico">' + t[0] + '</span>' +
+        '<span class="start-name">' + t[1] + '</span><span class="start-desc">' + t[2] + '</span></button>';
+    }).join('') + '</div>';
+  }
+
   // ---------- party game ----------
   // Word Party lives in game/index.html (its own full-screen page, works offline).
 
@@ -530,7 +547,7 @@
       '<div class="card"><h2 style="font-size:20px;margin-bottom:6px">🎉 Word Party</h2>' +
       '<p class="muted" style="margin-bottom:16px">A party game for 1–4 players on one screen (tablet, touch table or laptop). ' +
       'Everyone sits at a corner, hears a German word and races to find the English one. 10 rounds per game.</p>' +
-      '<a href="game/" style="display:block;text-align:center;text-decoration:none;background:var(--primary);color:var(--on-primary);border-radius:8px;font-size:18px;font-weight:600;padding:16px">▶ Start Word Party</a>' +
+      '<button class="btn-block" data-action="open-game" style="font-size:18px;padding:16px">▶ Start Word Party</button>' +
       '<p class="muted" style="margin-top:10px;font-size:13px">Tip: hold the device sideways (landscape) and use the fullscreen button in the game.</p></div>' +
       '<div class="two-col">' + games.map(function (g) {
         return '<div class="card"><div style="font-size:32px">' + g[0] + '</div><h3 style="font-size:16px;margin:6px 0 4px">' + esc(g[1]) + '</h3><p class="muted" style="font-size:14px">' + esc(g[2]) + '</p></div>';
@@ -562,7 +579,8 @@
     'quiz-reset': function () { state.quiz = null; render(); },
     'quiz-pick': function (el) { quizPick(Number(el.dataset.idx)); },
     'quiz-next': quizNext,
-    'word-cycle': function (el) { cycleWord(el.dataset.id); }
+    'word-cycle': function (el) { cycleWord(el.dataset.id); },
+    'open-game': function () { window.location.href = 'game/'; }
   };
 
   document.addEventListener('click', function (e) {

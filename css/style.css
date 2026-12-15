@@ -416,3 +416,18 @@ button:disabled { opacity: 0.6; cursor: default; transform: none; box-shadow: no
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* Start tiles on the Overview: every part of the app in one tap */
+.start-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+@media (max-width: 700px) { .start-tiles { grid-template-columns: repeat(2, 1fr); } }
+.start-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px;
+  padding: 16px; box-shadow: 0 1px 3px var(--shadow); min-height: 96px;
+}
+.start-tile:hover { background: var(--surface); border-color: var(--primary); box-shadow: 0 4px 12px rgba(0, 102, 255, 0.15); }
+.start-ico { font-size: 26px; line-height: 1.2; }
+.start-name { font-size: 16px; font-weight: 700; }
+.start-desc { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+.auth-or { display: flex; align-items: center; gap: 10px; margin: 16px 0; color: var(--text-secondary); font-size: 13px; }
+.auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
