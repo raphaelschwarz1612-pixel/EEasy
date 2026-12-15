@@ -581,3 +581,20 @@ input:focus, select:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--prima
 
 /* No grey text (Raphael's wish): secondary text uses the main text colour, purely descriptive lines are hidden */
 .start-desc, .menu-desc, .header p { display: none; }
+
+/* Section navigation without a dropdown: segmented bar (wide), bottom tab bar (phones) */
+.tab-nav { display: flex; gap: 4px; background: var(--surface-2); border-radius: 14px; padding: 4px; margin-bottom: 18px; }
+.tab-nav-item { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; border-radius: 10px;
+  background: none; color: var(--text); font-size: 15px; font-weight: 600; box-shadow: none; }
+.tab-nav-item:hover { background: none; transform: none; box-shadow: none; filter: none; }
+.tab-nav-item.active { background: var(--surface); color: var(--primary); box-shadow: 0 1px 3px var(--shadow); }
+.tab-nav-item svg { width: 20px; height: 20px; flex: none; }
+@media (max-width: 700px) {
+  .tab-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; margin: 0; border-radius: 0; gap: 0;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--surface); opacity: .97;
+    -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 1px solid var(--border); }
+  .tab-nav-item { flex-direction: column; gap: 3px; padding: 6px 2px; font-size: 11px; font-weight: 600; }
+  .tab-nav-item.active { background: none; box-shadow: none; }
+  .tab-nav-item svg { width: 24px; height: 24px; }
+  body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}

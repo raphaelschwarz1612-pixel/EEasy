@@ -518,17 +518,13 @@
 
   // ---------- start tiles (everything reachable from the main tab) ----------
 
+  /* Always-visible navigation: a segmented bar on wide screens, an Apple-style tab bar at the bottom on phones */
   function renderNav() {
-    const cur = TABS.find(function (t) { return t.id === state.tab; }) || TABS[0];
-    const open = state.menu === 'nav';
-    return '<nav class="nav-bar"><div class="dropdown">' +
-      '<button class="menu-button nav-button" data-action="toggle-menu" data-menu="nav" aria-haspopup="true" aria-expanded="' + open + '">' +
-        icon(cur.icon) + '<span>' + cur.label + '</span>' + icon('chevron', 16) + '</button>' +
-      (open ? '<div class="menu" role="menu">' + TABS.map(function (t) {
-        return '<button class="menu-item' + (t.id === state.tab ? ' active' : '') + '" role="menuitem" data-action="tab" data-tab="' + t.id + '">' +
-          icon(t.icon) + '<span class="menu-text"><span class="menu-label">' + t.label + '</span><span class="menu-desc">' + t.desc + '</span></span></button>';
-      }).join('') + '</div>' : '') +
-    '</div></nav>';
+    return '<nav class="tab-nav" aria-label="Sections">' + TABS.map(function (t) {
+      const on = t.id === state.tab;
+      return '<button class="tab-nav-item' + (on ? ' active' : '') + '" data-action="tab" data-tab="' + t.id + '"' + (on ? ' aria-current="page"' : '') + '>' +
+        icon(t.icon) + '<span>' + t.label + '</span></button>';
+    }).join('') + '</nav>';
   }
 
   // ---------- start tiles (everything reachable from the main tab) ----------
