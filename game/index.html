@@ -271,7 +271,7 @@ const CONFIG = {
   MAX_DPR: 2,          // cap device pixel ratio for performance
   KAHOOT_POINTS: [1000, 700, 400, 200],
   KAHOOT_WRONG: -300,
-  GOLF_RIGHT: 100, GOLF_WRONG: -50,
+  GOLF_RIGHT: 100, GOLF_TRICK: 200, GOLF_WRONG: -50,   // trickshot: the ball touched a wall first
   CAR_RIGHT: 1, CAR_WRONG: -1,
   BOT_WAIT: 120,       // online: seconds to wait for a human opponent before a bot joins
 };
@@ -320,7 +320,7 @@ const ICONS = {
   pause: ICON('<path d="M9 5v14M15 5v14"/>'),
 };
 const GAME_INFO = {
-  golf: "Drag back from your ball and let go to shoot. Hit the bubble with the right English word.",
+  golf: "Touch the ring around your ball to aim, hold to charge, let go to hit. Over 60 % power the ball flies in a high lob. Bounce off a wall first for a trickshot (+200).",
   kahoot: "Tap the right answer. The faster you are, the more points you get.",
   cars: "Steer your car with the joystick and crash into the wall with the right word.",
 };
@@ -413,6 +413,20 @@ const Sound = {
     src.buffer = buf; f.type = "bandpass"; f.frequency.value = freq; g.gain.value = vol;
     src.connect(f).connect(g).connect(c.destination); src.start();
   },
+  /* soft rolling sound: looping filtered noise whose volume follows the ball speed */
+  setRoll(level) {
+    if (!this.ctx) return;
+    if (this.muted) level = 0;
+    if (!this.rollGain) {
+      if (!level) return;
+      const c = this.ctx, buf = c.createBuffer(1, c.sampleRate, c.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource(), f = c.createBiquadFilter(); this.rollGain = c.createGain();
+      src.buffer = buf; src.loop = true; f.type = "lowpass"; f.frequency.value = 300; this.rollGain.gain.value = 0;
+      src.connect(f).connect(this.rollGain).connect(c.destination); src.start();
+    }
+    this.rollGain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.06);
+  },
   play(name) {
     if (this.muted) return; this.ensure(); if (!this.ctx) return;
     switch (name) {
@@ -423,7 +437,8 @@ const Sound = {
       case "correct": [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.18, "triangle", 0.16, i * 0.07)); break;
       case "wrong": this.tone(220, 0.3, "sawtooth", 0.09, 0, 140); break;
       case "pop": this.noise(0.12, 0.35, 2200); this.tone(600, 0.08, "sine", 0.12, 0, 1400); break;
-      case "shoot": this.noise(0.08, 0.3, 900); this.tone(300, 0.1, "triangle", 0.1, 0, 180); break;
+      case "thock": this.tone(190, 0.09, "sine", 0.3, 0, 120); this.noise(0.04, 0.3, 650); break;   // club hits the heavy ball
+      case "land": this.noise(0.12, 0.35, 220); this.tone(110, 0.1, "sine", 0.18); break;
       case "lock": this.tone(520, 0.08, "square", 0.06); break;
       case "bump": { const n = performance.now(); if (n - this.lastBump < 90) return; this.lastBump = n; this.noise(0.1, 0.35, 300); break; }
       case "reveal": this.tone(784, 0.2, "sine", 0.12); this.tone(1175, 0.3, "sine", 0.1, 0.1); break;
@@ -532,6 +547,8 @@ const E = {
   canPlay() { return this.state === "round" && !this.paused; },
   isLocal(p) { return !this.online || p.idx === this.me; },
   get localPlayers() { return this.players.filter(p => this.isLocal(p)); },
+  /* players this device simulates: its own, plus the bots when it is the host */
+  get simPlayers() { return this.players.filter(p => this.isLocal(p) || (p.bot && this.online && this.isHost)); },
   /* the host (or a local game) decides scores; online guests only send requests */
   get authority() { return !this.online || this.isHost; },
 
@@ -688,10 +705,10 @@ const E = {
     if (!["countdown", "round", "reveal"].includes(this.state)) return;
     this.showingPause = on; showScreen(on ? "pause" : null);
     this.paused = on && !this.online;       // online games keep running for the others
-    if (on) Speech.stop();
+    if (on) { Speech.stop(); Sound.setRoll(0); }
   },
   toMenu() {
-    Online.leave();
+    Online.leave(); Sound.setRoll(0);
     this.state = "menu"; this.paused = false; this.showingPause = false; this.online = false; this.isHost = false;
     this.game = null; this.players = []; this.confetti = [];
     $("#hud").classList.remove("show"); Speech.stop(); fx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
@@ -816,24 +833,105 @@ const E = {
 function ordinal(n) { return n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"); }
 
 /* ============================== 7. MINI GAME: GOLF ============================== */
-/* Slingshot: drag back from the ball, release to shoot at the floating word bubbles. */
+/* A heavy, slow golf ball. Touch the aim ring around your ball to aim, hold to charge, let go to hit.
+   Power 0–60 %: ground shot that rolls and slows down evenly.
+   Power 60–100 %: lob shot in a high arc that flies over everything and lands on the marker.
+   A ball that touched a wall before it hits the right bubble scores a trickshot. */
+const GOLF = {
+  GOLF_MAX_SPEED: 650,          // px/s – the fastest a golf ball ever moves
+  GOLF_ROLL_DECEL: 260,         // px/s² – constant rolling slowdown
+  GOLF_WALL_RESTITUTION: 0.6,   // keeps 60 % of the speed on each wall hit
+  LOB_APEX_HEIGHT: 140,         // visual height of a lob at its highest point
+  LOB_FLIGHT_TIME_MIN: 0.7,     // s – softest lob
+  LOB_FLIGHT_TIME_MAX: 1.3,     // s – hardest lob
+  LOB_BOUNCES: 2,               // small bounces after a lob lands
+  LAND_RADIUS: 36,              // px – the landing circle that can hit a bubble
+  LOB_POWER: 0.6,               // power above this is a lob
+  CHARGE_TIME: 1.4,             // s to charge from 0 to 100 %
+  REST_TIME: 0.8,               // s a resting ball waits before it returns to the tee
+  AIM_RING: 58,                 // px – radius of the aim ring around the ball
+  BALL_R: 13,
+  STONE_SPEED_MAX: 1800,        // reference only: a slingshot stone; golf must stay far below this
+};
 const Golf = {
-  id: "golf", unit: "pts", BALL_R: 13,
-  get MAX_DRAG() { return clamp(Math.min(this.E.W, this.E.H) * 0.3, 90, 150); },
+  id: "golf", unit: "pts", BALL_R: GOLF.BALL_R,
   init(E) {
-    this.E = E; this.bubbles = []; this.parts = [];
-    this.balls = E.localPlayers.map(p => ({ p: p.idx, x: 0, y: 0, vx: 0, vy: 0, state: "tee", wait: 0, aim: null }));
+    this.E = E; this.bubbles = []; this.parts = []; this.fx = []; this.popups = [];
+    this.balls = E.simPlayers.map(p => this.newBall(p.idx));
     this.layout();
   },
+  newBall(pi) { return { p: pi, x: 0, y: 0, vx: 0, vy: 0, h: 0, state: "tee", rest: 0, aim: null, dir: null, wall: false, noHit: false, roll: 0, trail: [], trailT: 0, swing: 0, lob: null, bounce: null }; },
   /* tee position in the player's control area (local coordinates → screen) */
-  tee(pi) { const z = this.E.players[pi].zone; return z.toScreen(z.w * 0.42, z.ctrl.y + z.ctrl.h * 0.42); },
+  tee(pi) {
+    const E = this.E, z = E.players[pi].zone;
+    if (!z) {                                            // a bot has no control area: its tee sits above the control bar
+      const k = E.players.filter(p => p.bot && p.idx < pi).length, A = E.arena.h || E.H;
+      return { x: clamp(E.W - 120 - k * 150, 80, E.W - 80), y: A - 48 };
+    }
+    return z.toScreen(z.w * 0.42, z.ctrl.y + z.ctrl.h * 0.42);
+  },
+  /* default aim: away from the player, toward the middle of the arena */
+  homeDir(pi) {
+    const E = this.E, z = E.players[pi].zone, t = this.tee(pi);
+    const a = z ? z.toScreen(z.w * 0.42, 0) : { x: E.W / 2, y: (E.arena.h || E.H) / 2 }, d = Math.hypot(a.x - t.x, a.y - t.y) || 1;
+    return { x: (a.x - t.x) / d, y: (a.y - t.y) / d };
+  },
+  bounds() { const r = GOLF.BALL_R; return { x0: r, y0: r, x1: this.E.W - r, y1: this.E.H - r }; },
   layout() {
-    for (const b of this.balls) if (b.state === "tee") { const t = this.tee(b.p); b.x = t.x; b.y = t.y; }
+    for (const b of this.balls) if (b.state === "tee") this.resetBall(b);
     const { W, H } = this.E; for (const u of this.bubbles) { u.x = clamp(u.x, u.r, W - u.r); u.y = clamp(u.y, u.r, H - u.r); }
   },
-  resetBall(b) { const t = this.tee(b.p); b.x = t.x; b.y = t.y; b.vx = b.vy = 0; b.state = "tee"; },
+  resetBall(b) { const t = this.tee(b.p); Object.assign(b, { x: t.x, y: t.y, vx: 0, vy: 0, h: 0, state: "tee", wall: false, noHit: false, lob: null, bounce: null, trail: [] }); },
+
+  /* ---------- shot maths (shared by the real shot, the preview and the self-test) ---------- */
+  /* move a point a distance along a direction, reflecting off the arena walls */
+  tracePath(x, y, dx, dy, dist) {
+    const B = this.bounds(); let walls = 0, guard = 0;
+    while (dist > 1e-6 && guard++ < 20) {
+      const tx = dx > 0 ? (B.x1 - x) / dx : dx < 0 ? (B.x0 - x) / dx : Infinity;
+      const ty = dy > 0 ? (B.y1 - y) / dy : dy < 0 ? (B.y0 - y) / dy : Infinity;
+      const t = Math.min(tx, ty);
+      if (dist <= t) { x += dx * dist; y += dy * dist; break; }
+      x += dx * t; y += dy * t; dist -= t; walls++;
+      if (tx <= ty) dx = -dx; else dy = -dy;
+    }
+    return { x, y, dx, dy, walls };
+  },
+  groundSpeed(power) { return GOLF.GOLF_MAX_SPEED * Math.min(power, GOLF.LOB_POWER) / GOLF.LOB_POWER; },   // distance ≈ power²
+  lobPlan(power) {
+    const q = clamp((power - GOLF.LOB_POWER) / (1 - GOLF.LOB_POWER), 0, 1), s = Math.min(this.E.W, this.E.H);
+    const T = GOLF.LOB_FLIGHT_TIME_MIN + q * (GOLF.LOB_FLIGHT_TIME_MAX - GOLF.LOB_FLIGHT_TIME_MIN);
+    const D = Math.min((0.35 + 0.5 * q) * s, GOLF.GOLF_MAX_SPEED * T * 0.9);                 // harder = farther, never faster than max
+    return { T, D };
+  },
+  lobHeight(f) { return 4 * GOLF.LOB_APEX_HEIGHT * f * (1 - f); },
+  /* where a ground shot would stop (wall hits cost 40 % speed → 64 % less remaining distance) */
+  groundPath(x, y, dir, power) {
+    const pts = [{ x, y }]; let v = this.groundSpeed(power), dx = dir.x, dy = dir.y;
+    for (let k = 0; k < 6 && v > 1; k++) {
+      const d = v * v / (2 * GOLF.GOLF_ROLL_DECEL), r = this.tracePath(x, y, dx, dy, d);
+      if (r.walls === 0) { pts.push({ x: r.x, y: r.y }); break; }
+      const hit = this.tracePath(x, y, dx, dy, this.distToWall(x, y, dx, dy));
+      pts.push({ x: hit.x, y: hit.y });
+      const left = v * v - 2 * GOLF.GOLF_ROLL_DECEL * this.distToWall(x, y, dx, dy);
+      v = Math.sqrt(Math.max(0, left)) * GOLF.GOLF_WALL_RESTITUTION; x = hit.x; y = hit.y; dx = hit.dx; dy = hit.dy;
+    }
+    return pts;
+  },
+  distToWall(x, y, dx, dy) {
+    const B = this.bounds();
+    const tx = dx > 0 ? (B.x1 - x) / dx : dx < 0 ? (B.x0 - x) / dx : Infinity, ty = dy > 0 ? (B.y1 - y) / dy : dy < 0 ? (B.y0 - y) / dy : Infinity;
+    return Math.max(0, Math.min(tx, ty));
+  },
+  /* lob preview: points of the arc (x, y on the ground, h above it) and the landing spot */
+  lobPreview(x, y, dir, power, n = 24) {
+    const { D } = this.lobPlan(power), pts = [];
+    for (let i = 0; i <= n; i++) { const f = i / n, g = this.tracePath(x, y, dir.x, dir.y, D * f); pts.push({ x: g.x, y: g.y, h: this.lobHeight(f) }); }
+    return { pts, land: pts[n] };
+  },
+
   startRound(E, round) {
-    for (const b of this.balls) if (b.state !== "tee") this.resetBall(b);
+    for (const b of this.balls) { b.ai = null; b.aim = null; if (b.state !== "tee") this.resetBall(b); }
     const { W, H, zw, arena } = E, R = E.personal ? clamp(Math.min(W, arena.h) * 0.11, 40, 78) : clamp(Math.min(W, H) * 0.095, 46, 78);
     const top = E.personal ? Math.min(arena.h * 0.45, E.plateRect().h + 20 + R) : H * 0.3;
     const bottom = E.personal ? Math.max(top, arena.h - R - 8) : H * 0.7;
@@ -843,29 +941,127 @@ const Golf = {
       let x, y, tries = 0;
       do { x = rand(xmin, xmax); y = rand(top, bottom); tries++; }
       while (tries < 80 && this.bubbles.some(o => Math.hypot(o.x - x, o.y - y) < o.r + R + 10));
-      const a = rand(0, TAU), sp = rand(35, 65);
+      const a = rand(0, TAU), sp = rand(30, 55);
       this.bubbles.push({ i, word, x, y, r: R, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, alive: true, phase: rand(0, TAU), pop: 0 });
     });
   },
+
+  /* ---------- input: aim ring + hold to charge ---------- */
+  power(b) { return b.aim ? clamp((this.E.time - b.aim.t0) / GOLF.CHARGE_TIME, 0, 1) : 0; },
   onInput(ev) {
     const E = this.E;
     if (ev.type === "down") {
-      if (ev.player < 0 || !E.canPlay()) return;
-      const b = this.balls.find(o => o.p === ev.player); if (!b || b.state !== "tee" || b.aim) return;   // one ball per player
-      b.aim = { id: ev.id, x: ev.x, y: ev.y };
+      if (!E.canPlay()) return;
+      // your own zone, or anywhere on your aim ring (the ring reaches into the arena)
+      let b = this.balls.find(o => o.p === ev.player);
+      if (!b) b = this.balls.find(o => o.state === "tee" && !E.players[o.p].bot && Math.hypot(ev.x - o.x, ev.y - o.y) < GOLF.AIM_RING + 28);
+      if (!b || b.state !== "tee" || b.aim) return;                  // one ball per player
+      b.aim = { id: ev.id, t0: E.time }; b.dir = b.dir || this.homeDir(b.p); this.aimAt(b, ev);
     } else {
-      const b = this.balls.find(o => o.aim && o.aim.id === ev.id); if (!b) return;
-      b.aim.x = ev.x; b.aim.y = ev.y;
+      const b = this.balls.find(o => o.aim && o.aim.id === ev.id && !o.ai); if (!b) return;
+      this.aimAt(b, ev);
       if (ev.type === "up" || ev.type === "cancel") {
-        const dx = b.x - b.aim.x, dy = b.y - b.aim.y, len = Math.hypot(dx, dy), power = Math.min(len, this.MAX_DRAG) / this.MAX_DRAG;
-        b.aim = null;
-        if (ev.type === "up" && power > 0.08 && E.canPlay()) {
-          const sp = 220 + power * 1150; b.vx = dx / len * sp; b.vy = dy / len * sp; b.state = "moving"; Sound.play("shoot");
-        }
+        const power = this.power(b); b.aim = null;
+        if (ev.type === "up" && power > 0.04 && E.canPlay()) this.shoot(b, power);
       }
     }
   },
-  burst(x, y, color) { for (let i = 0; i < 16; i++) { const a = rand(0, TAU), s = rand(80, 260); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.6, c: color }); } },
+  /* ---------- bot: turns its aim toward a bubble, charges the club, shoots with the same physics ---------- */
+  bot(p, dt) {
+    const E = this.E, b = this.balls.find(o => o.p === p.idx); if (!b) return;
+    if (b.state !== "tee") { b.ai = null; return; }
+    if (!b.ai) {
+      p.next -= dt; if (p.next > 0) return;
+      const alive = this.bubbles.filter(u => u.alive); if (!alive.length) return;
+      const right = alive.find(u => u.i === E.round.correct), wrong = alive.filter(u => u !== right);
+      const u = right && (Math.random() < 0.6 || !wrong.length) ? right : wrong[(Math.random() * wrong.length) | 0];
+      b.ai = { u, phase: "aim", t: 0, jit: rand(-0.06, 0.06) };
+      b.dir = b.dir || this.homeDir(b.p);
+    }
+    const ai = b.ai, u = ai.u;
+    if (!u.alive) { b.ai = null; b.aim = null; p.next = rand(0.4, 1); return; }
+    // plan the shot toward where the bubble will be
+    let tx = u.x, ty = u.y, plan = null;
+    for (let k = 0; k < 3; k++) {
+      plan = this.botPlan(b, tx, ty, u);
+      tx = u.x + u.vx * plan.time; ty = u.y + u.vy * plan.time;
+    }
+    const want = Math.atan2(ty - b.y, tx - b.x) + ai.jit;
+    let cur = Math.atan2(b.dir.y, b.dir.x), diff = Math.atan2(Math.sin(want - cur), Math.cos(want - cur));
+    cur += clamp(diff, -3.2 * dt, 3.2 * dt); b.dir = { x: Math.cos(cur), y: Math.sin(cur) };   // the aim dot turns visibly
+    ai.t += dt;
+    if (ai.phase === "aim" && ai.t > 0.6 && Math.abs(diff) < 0.05) { ai.phase = "charge"; b.aim = { id: "bot" + b.p, t0: E.time }; }
+    if (ai.phase === "charge" && this.power(b) >= plan.power) {
+      const power = this.power(b); b.aim = null; b.ai = null; p.next = rand(1.2, 2.5);
+      if (E.canPlay()) this.shoot(b, power);
+    }
+  },
+  /* which power reaches (tx, ty)? a ground shot that stops just behind it, or a lob when a bubble is in the way */
+  botPlan(b, tx, ty, target) {
+    const d = Math.hypot(tx - b.x, ty - b.y), dx = (tx - b.x) / (d || 1), dy = (ty - b.y) / (d || 1);
+    const blocked = this.bubbles.some(o => {
+      if (!o.alive || o === target) return false;
+      const t = (o.x - b.x) * dx + (o.y - b.y) * dy; if (t < 0 || t > d) return false;
+      return Math.abs(-(o.x - b.x) * dy + (o.y - b.y) * dx) < o.r + GOLF.BALL_R + 4;
+    });
+    const vNeed = Math.sqrt(2 * GOLF.GOLF_ROLL_DECEL * (d + 60));
+    if (!blocked && vNeed <= GOLF.GOLF_MAX_SPEED) {
+      const power = Math.max(0.12, vNeed / GOLF.GOLF_MAX_SPEED * GOLF.LOB_POWER);
+      return { power, time: d / Math.max(1, vNeed * 0.6) };
+    }
+    let best = { power: 1, time: 1, err: Infinity };
+    for (let q = 0.62; q <= 1.001; q += 0.02) { const L = this.lobPlan(q), err = Math.abs(L.D - d); if (err < best.err) best = { power: q, time: L.T, err }; }
+    return best;
+  },
+  aimAt(b, ev) { const dx = ev.x - b.x, dy = ev.y - b.y, d = Math.hypot(dx, dy); if (d > 14) b.dir = { x: dx / d, y: dy / d }; },
+  shoot(b, power) {
+    const d = b.dir; b.swingAt = { x: b.x, y: b.y }; b.wall = false; b.noHit = false; b.trail = []; b.swing = 1; b.shotPower = power;
+    if (power <= GOLF.LOB_POWER) {
+      const v = this.groundSpeed(power); b.vx = d.x * v; b.vy = d.y * v; b.state = "roll";
+    } else {
+      const { T, D } = this.lobPlan(power);
+      b.lob = { sx: b.x, sy: b.y, dx: d.x, dy: d.y, T, D, t: 0 }; b.state = "lob";
+    }
+    Sound.play("thock"); this.puff(b.x, b.y, 10);
+  },
+
+  /* ---------- physics ---------- */
+  /* one physics step for a ball (no bubble checks); returns "wall" when it bounced off a wall */
+  stepBall(b, dt) {
+    const B = this.bounds(); let wall = false;
+    if (b.state === "roll") {
+      const sp = Math.hypot(b.vx, b.vy), ns = sp - GOLF.GOLF_ROLL_DECEL * dt;
+      if (ns <= 0) { b.vx = b.vy = 0; b.state = "rest"; b.rest = 0; return; }
+      b.vx *= ns / sp; b.vy *= ns / sp;
+      b.x += b.vx * dt; b.y += b.vy * dt; b.roll += ns * dt / GOLF.BALL_R;
+      const R = GOLF.GOLF_WALL_RESTITUTION;
+      if (b.x < B.x0) { b.x = B.x0; b.vx = Math.abs(b.vx); wall = true; } else if (b.x > B.x1) { b.x = B.x1; b.vx = -Math.abs(b.vx); wall = true; }
+      if (b.y < B.y0) { b.y = B.y0; b.vy = Math.abs(b.vy); wall = true; } else if (b.y > B.y1) { b.y = B.y1; b.vy = -Math.abs(b.vy); wall = true; }
+      if (wall) { b.vx *= R; b.vy *= R; b.wall = true; }
+    } else if (b.state === "lob") {
+      const L = b.lob; L.t = Math.min(L.T, L.t + dt); const f = L.t / L.T, g = this.tracePath(L.sx, L.sy, L.dx, L.dy, L.D * f);
+      b.x = g.x; b.y = g.y; b.h = this.lobHeight(f); if (g.walls) b.wall = true;
+      if (f >= 1) { b.h = 0; b.landDir = { x: g.dx, y: g.dy }; return "land"; }
+    } else if (b.state === "bounce") {
+      const Q = b.bounce; Q.t += dt; const f = Math.min(1, Q.t / Q.T);
+      b.x += b.vx * dt; b.y += b.vy * dt; b.roll += Math.hypot(b.vx, b.vy) * dt / GOLF.BALL_R;
+      if (b.x < B.x0 || b.x > B.x1) { b.x = clamp(b.x, B.x0, B.x1); b.vx = -b.vx * GOLF.GOLF_WALL_RESTITUTION; b.vy *= GOLF.GOLF_WALL_RESTITUTION; wall = true; }
+      if (b.y < B.y0 || b.y > B.y1) { b.y = clamp(b.y, B.y0, B.y1); b.vy = -b.vy * GOLF.GOLF_WALL_RESTITUTION; b.vx *= GOLF.GOLF_WALL_RESTITUTION; wall = true; }
+      b.h = 4 * Q.H * f * (1 - f);
+      if (f >= 1) {
+        b.h = 0; Q.k++; Sound.play("land");
+        if (Q.k >= GOLF.LOB_BOUNCES) { b.state = "roll"; b.bounce = null; }
+        else { Q.t = 0; Q.T *= 0.6; Q.H *= 0.4; }
+      }
+    }
+    return wall ? "wall" : null;
+  },
+  /* after a lob lands: bounce LOB_BOUNCES times with less height each time, then roll out */
+  startBounces(b) {
+    const L = b.lob, v = L.D / L.T * 0.45, d = b.landDir;
+    b.vx = d.x * v; b.vy = d.y * v; b.lob = null; b.noHit = true;
+    b.bounce = { k: 0, t: 0, T: 0.32, H: GOLF.LOB_APEX_HEIGHT * 0.22 }; b.state = "bounce";
+  },
   update(dt) {
     const E = this.E, { W, H } = E;
     // bubbles float and bounce off walls, control zones and each other
@@ -879,45 +1075,76 @@ const Golf = {
     for (let i = 0; i < this.bubbles.length; i++) for (let j = i + 1; j < this.bubbles.length; j++) {
       const a = this.bubbles[i], b = this.bubbles[j]; if (a.alive && b.alive) collideCircles(a, b, a.r, b.r, 1);
     }
-    // balls: friction, walls, ball-ball, ball-bubble
+    let rollLevel = 0;
     for (const b of this.balls) {
-      if (b.state === "wait") { b.wait -= dt; if (b.wait <= 0) this.resetBall(b); continue; }
-      if (b.state !== "moving") continue;
-      b.x += b.vx * dt; b.y += b.vy * dt;
-      const f = Math.exp(-0.9 * dt); b.vx *= f; b.vy *= f;
-      const sp = Math.hypot(b.vx, b.vy), dec = 60 * dt; if (sp > dec) { b.vx -= b.vx / sp * dec; b.vy -= b.vy / sp * dec; }
-      const r = this.BALL_R;
-      if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx) * .8; Sound.play("bump"); } if (b.x > W - r) { b.x = W - r; b.vx = -Math.abs(b.vx) * .8; Sound.play("bump"); }
-      if (b.y < r) { b.y = r; b.vy = Math.abs(b.vy) * .8; Sound.play("bump"); } if (b.y > H - r) { b.y = H - r; b.vy = -Math.abs(b.vy) * .8; Sound.play("bump"); }
-      if (Math.hypot(b.vx, b.vy) < 14) { b.state = "wait"; b.wait = 0.35; continue; }
-      for (const u of this.bubbles) {
-        if (!u.alive || Math.hypot(u.x - b.x, u.y - b.y) > u.r + r) continue;
-        if (E.state === "round") {
-          u.alive = false; u.pop = 0; this.burst(u.x, u.y, u.i === E.round.correct ? "#34C759" : "#FF3B30"); Sound.play("pop");
-          if (u.i === E.round.correct) { u.hitCorrect = true; E.award(b.p, CONFIG.GOLF_RIGHT); E.requestEnd(); }
-          else E.award(b.p, CONFIG.GOLF_WRONG);
-          b.state = "wait"; b.wait = 0.25; b.vx = b.vy = 0;
-        } else collideCircles(u, b, u.r, r, 0.9);   // during reveal just bounce
-        break;
+      b.swing = Math.max(0, b.swing - dt * 5);
+      if (b.state === "rest") { b.rest += dt; if (b.rest >= GOLF.REST_TIME) this.resetBall(b); continue; }
+      if (b.state === "tee") continue;
+      const res = this.stepBall(b, dt);
+      if (res === "wall") Sound.play("bump");
+      if (b.state === "roll") {
+        rollLevel = Math.max(rollLevel, Math.hypot(b.vx, b.vy) / GOLF.GOLF_MAX_SPEED);
+        b.trailT += dt; if (b.trailT > 0.04) { b.trailT = 0; b.trail.push({ x: b.x, y: b.y, life: 0.5 }); if (b.trail.length > 14) b.trail.shift(); }
+        if (!b.noHit) this.hitTest(b, b.x, b.y, GOLF.BALL_R, false);
+      }
+      if (res === "land") {                                   // lob landing: ripple, landing circle, then bounces
+        this.fx.push({ x: b.x, y: b.y, t: 0, c: E.players[b.p].color }); Sound.play("land"); this.puff(b.x, b.y, 8);
+        this.hitTest(b, b.x, b.y, GOLF.LAND_RADIUS, true);
+        this.startBounces(b);
       }
     }
-    for (let i = 0; i < this.balls.length; i++) for (let j = i + 1; j < this.balls.length; j++) {
-      const a = this.balls[i], b = this.balls[j];
-      if (a.state === "moving" && b.state === "moving" && collideCircles(a, b, this.BALL_R, this.BALL_R, .95) > 30) Sound.play("bump");
+    for (const b of this.balls) for (const t of b.trail) t.life -= dt;
+    // heavy billiard-like pushes between balls on the ground
+    const ground = this.balls.filter(b => b.state === "roll" || b.state === "rest");
+    for (let i = 0; i < ground.length; i++) for (let j = i + 1; j < ground.length; j++) {
+      const a = ground[i], c = ground[j];
+      if (collideCircles(a, c, GOLF.BALL_R, GOLF.BALL_R, 0.7) > 20) { Sound.play("bump"); for (const o of [a, c]) if (o.state === "rest" && Math.hypot(o.vx, o.vy) > 5) o.state = "roll"; }
     }
+    Sound.setRoll(rollLevel * 0.07);
     for (const p of this.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .9; p.vy *= .9; p.life -= dt; }
     this.parts = this.parts.filter(p => p.life > 0);
+    for (const f of this.fx) f.t += dt; this.fx = this.fx.filter(f => f.t < 0.6);
+    for (const q of this.popups) q.t += dt; this.popups = this.popups.filter(q => q.t < 1.2);
   },
+  /* does the ball (or the lob's landing circle) touch a bubble? */
+  hitTest(b, x, y, r, landing) {
+    const E = this.E; if (E.state !== "round") return;
+    let best = null, bd = Infinity;
+    for (const u of this.bubbles) { if (!u.alive) continue; const d = Math.hypot(u.x - x, u.y - y); if (d < u.r + r && d < bd) { best = u; bd = d; } }
+    if (!best) return;
+    const u = best, right = u.i === E.round.correct;
+    u.alive = false; u.pop = 0; this.burst(u.x, u.y, right ? "#34C759" : "#FF3B30"); Sound.play("pop");
+    if (right) {
+      u.hitCorrect = true; const trick = b.wall;
+      if (trick) this.popups.push({ x: u.x, y: u.y, t: 0, text: "Trickshot!" });
+      E.award(b.p, trick ? CONFIG.GOLF_TRICK : CONFIG.GOLF_RIGHT); E.requestEnd();
+    } else E.award(b.p, CONFIG.GOLF_WRONG);
+    if (!landing) { b.vx = b.vy = 0; b.state = "rest"; b.rest = 0; }     // a heavy ball stops at the bubble
+  },
+  burst(x, y, color) { for (let i = 0; i < 16; i++) { const a = rand(0, TAU), s = rand(80, 240); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.6, c: color, r: 4 }); } },
+  puff(x, y, n) { for (let i = 0; i < n; i++) { const a = rand(0, TAU), s = rand(30, 110); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.45, c: i % 2 ? "#6E9A4F" : "#4A7234", r: 2.5 }); } },
+
+  /* ---------- drawing ---------- */
   render(g) {
-    const E = this.E, T = E.theme, t = E.time, reveal = E.state === "reveal";
+    const E = this.E, T = E.theme, t = E.time, reveal = E.state === "reveal", R = GOLF.BALL_R;
+    // grass trails (short, fading)
+    for (const b of this.balls) for (let i = 1; i < b.trail.length; i++) {
+      const a = b.trail[i - 1], c = b.trail[i]; if (c.life <= 0) continue;
+      g.strokeStyle = `rgba(35,60,20,${0.22 * c.life / 0.5})`; g.lineWidth = R * 1.3; g.lineCap = "round";
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(c.x, c.y); g.stroke();
+    }
+    // landing ripples
+    for (const f of this.fx) { const k = f.t / 0.6; g.save(); g.globalAlpha = 1 - k; g.strokeStyle = "#FFFFFF"; g.lineWidth = 3;
+      g.beginPath(); g.arc(f.x, f.y, GOLF.LAND_RADIUS * (0.4 + k * 1.2), 0, TAU); g.stroke();
+      g.strokeStyle = f.c; g.beginPath(); g.arc(f.x, f.y, GOLF.LAND_RADIUS, 0, TAU); g.stroke(); g.restore(); }
     // bubbles
     for (const u of this.bubbles) {
       const isCorrect = E.round && u.i === E.round.correct;
-      if (!u.alive && !(reveal && isCorrect)) {                       // popping animation
+      if (!u.alive && !(reveal && isCorrect)) {
         if (u.pop < 0.3) { g.save(); g.globalAlpha = 1 - u.pop / 0.3; g.lineWidth = 3; g.strokeStyle = T.text; g.beginPath(); g.arc(u.x, u.y, u.r * (1 + u.pop * 2), 0, TAU); g.stroke(); g.restore(); }
         continue;
       }
-      const s = T.wobble ? 1 + Math.sin(t * 5 + u.phase) * 0.035 : 1, r = u.r * s;
+      const r = u.r;
       g.save(); if (reveal && !isCorrect) g.globalAlpha = 0.3;
       shapeCircle(g, u.x, u.y, r, T.neutral, {});
       if (reveal && isCorrect) { g.lineWidth = 6; g.strokeStyle = "#34C759"; g.beginPath(); g.arc(u.x, u.y, r + 8 + Math.sin(t * 8) * 3, 0, TAU); g.stroke(); }
@@ -925,41 +1152,146 @@ const Golf = {
       else dualText(g, u.word, u.x, u.y, r, T.onFill(T.neutral));
       g.restore();
     }
-    // tees, clubs, aim lines, power bars
+    // tees, power bars, aim ring, previews, clubs, balls
     for (const b of this.balls) {
-      const p = E.players[b.p], z = p.zone, tp = this.tee(b.p), tl = z.toLocal(tp.x, tp.y);
+      const p = E.players[b.p], z = p.zone, tp = this.tee(b.p), power = this.power(b);
+      if (!z) this.drawBotTee(g, b, p, tp, power);
+      else {
+      const tl = z.toLocal(tp.x, tp.y);
       g.save(); z.apply(g);
-      g.beginPath(); g.ellipse(tl.x, tl.y, 22, 22, 0, 0, TAU); g.fillStyle = alpha(p.color, .18); g.fill();
-      g.lineWidth = 2; g.setLineDash([4, 5]); g.strokeStyle = alpha(p.color, .8); g.stroke(); g.setLineDash([]);
-      // power bar (vertical, right of the tee)
-      let power = 0; if (b.aim) power = Math.min(Math.hypot(b.x - b.aim.x, b.y - b.aim.y), this.MAX_DRAG) / this.MAX_DRAG;
-      const bh = Math.min(88, z.ctrl.h + 10), bx = tl.x + 56, by = tl.y - bh / 2;
-      roundRectPath(g, bx, by, 14, bh, 7); g.fillStyle = T.dark ? "rgba(255,255,255,.12)" : "rgba(0,0,0,.1)"; g.fill();
-      if (power > 0) { roundRectPath(g, bx, by + bh * (1 - power), 14, bh * power, 7); g.fillStyle = p.color; g.fill(); }
-      if (!b.aim) {                                   // resting club next to the tee
-        g.strokeStyle = T.dark ? "#E5E5EA" : "#3A3A3C"; g.lineWidth = 4; g.lineCap = "round";
-        g.beginPath(); g.moveTo(tl.x - 50, tl.y + 34); g.lineTo(tl.x - 26, tl.y - 30); g.stroke();
-        roundRectPath(g, tl.x - 62, tl.y + 30, 24, 10, 4); g.fillStyle = p.color; g.fill();
+      g.beginPath(); g.arc(tl.x, tl.y, 20, 0, TAU); g.fillStyle = alpha(p.color, .16); g.fill();
+      // power bar with the lob mark at 60 %
+      const bh = Math.min(88, z.ctrl.h + 10), bx = tl.x + GOLF.AIM_RING + 14, by = tl.y - bh / 2;
+      roundRectPath(g, bx, by, 14, bh, 7); g.fillStyle = "rgba(0,0,0,.14)"; g.fill();
+      if (power > 0) { roundRectPath(g, bx, by + bh * (1 - power), 14, bh * power, 7); g.fillStyle = power > GOLF.LOB_POWER ? p.color : alpha(p.color, .7); g.fill(); }
+      g.fillStyle = "#FFFFFF"; g.fillRect(bx - 3, by + bh * (1 - GOLF.LOB_POWER) - 1, 20, 2);
+      drawText(g, "Lob", bx + 7, by - 12, { size: 13, weight: 600, color: "#3A3A3C" });
+      if (b.state === "tee" && !b.aim) {                                // resting club next to the tee
+        g.strokeStyle = "#3A3A3C"; g.lineWidth = 4; g.lineCap = "round";
+        g.beginPath(); g.moveTo(tl.x - 48, tl.y + 30); g.lineTo(tl.x - 26, tl.y - 26); g.stroke();
+        roundRectPath(g, tl.x - 60, tl.y + 26, 24, 10, 4); g.fillStyle = p.color; g.fill();
       }
       g.restore();
-      if (b.aim) {                                    // club follows the finger, dotted aim line points the other way
-        const dx = b.x - b.aim.x, dy = b.y - b.aim.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
-        g.save(); g.strokeStyle = p.color; g.lineWidth = 4; g.setLineDash([2, 12]); g.lineCap = "round";
-        g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x + ux * (60 + power * 260), b.y + uy * (60 + power * 260)); g.stroke(); g.setLineDash([]);
-        g.strokeStyle = T.dark ? "#E5E5EA" : "#3A3A3C"; g.beginPath(); g.moveTo(b.aim.x, b.aim.y); g.lineTo(b.aim.x - ux * 46, b.aim.y - uy * 46); g.stroke();
-        g.fillStyle = p.color; g.beginPath(); g.arc(b.aim.x, b.aim.y, 9, 0, TAU); g.fill(); g.restore();
       }
-      // the ball
-      if (b.state !== "wait") {
-        shapeCircle(g, b.x, b.y, this.BALL_R, "#FFFFFF", { lw: 3, stroke: p.color });
-        if (T.dark) { g.save(); g.lineWidth = 3; g.strokeStyle = p.color; g.beginPath(); g.arc(b.x, b.y, this.BALL_R, 0, TAU); g.stroke(); g.restore(); }
-        drawText(g, p.symbol, b.x, b.y + 1, { size: 13, color: T.dark ? "#FFFFFF" : p.color === "#FFCC00" ? "#1C1C1E" : p.color });
+      if (b.state === "tee") {                                          // aim ring (touch it to aim)
+        g.save(); g.strokeStyle = alpha(p.color, b.aim ? .9 : .45); g.lineWidth = 2; g.setLineDash([3, 7]);
+        g.beginPath(); g.arc(b.x, b.y, GOLF.AIM_RING, 0, TAU); g.stroke(); g.setLineDash([]);
+        const d = b.dir || this.homeDir(b.p);
+        g.fillStyle = p.color; g.beginPath(); g.arc(b.x + d.x * GOLF.AIM_RING, b.y + d.y * GOLF.AIM_RING, b.aim ? 9 : 6, 0, TAU); g.fill(); g.restore();
       }
+      if (b.aim) this.drawPreview(g, b, p, power);
+      if (b.state === "lob" && b.lob) this.drawMarker(g, this.lobLanding(b), p);   // marker stays during the flight
+      this.drawClub(g, b, power);
+      // contact shadow (stays on the ground and separates during a lob), then the ball
+      const lift = b.h / GOLF.LOB_APEX_HEIGHT;
+      g.fillStyle = `rgba(0,0,0,${0.32 - lift * 0.16})`; g.beginPath(); g.ellipse(b.x + 2 + lift * 6, b.y + 4 + lift * 8, R * (1 - lift * 0.25), R * 0.55 * (1 - lift * 0.25), 0, 0, TAU); g.fill();
+      if (b.state === "rest" && b.rest > GOLF.REST_TIME - 0.25) g.globalAlpha = (GOLF.REST_TIME - b.rest) / 0.25;
+      this.drawBall(g, b, p, b.x, b.y - b.h, R * (1 + lift * 0.6));
+      g.globalAlpha = 1;
     }
-    for (const q of this.parts) { g.globalAlpha = clamp(q.life / 0.6, 0, 1); g.fillStyle = q.c; g.beginPath(); g.arc(q.x, q.y, 4, 0, TAU); g.fill(); }
+    for (const q of this.parts) { g.globalAlpha = clamp(q.life / 0.6, 0, 1); g.fillStyle = q.c; g.beginPath(); g.arc(q.x, q.y, q.r, 0, TAU); g.fill(); }
     g.globalAlpha = 1;
+    for (const q of this.popups) drawText(g, q.text, q.x, q.y - 40 - q.t * 30, { size: 28, color: "#FFFFFF" });
   },
-  endRound() { for (const b of this.balls) b.aim = null; },
+  drawBotTee(g, b, p, tp, power) {
+    g.save();
+    g.beginPath(); g.arc(tp.x, tp.y, 20, 0, TAU); g.fillStyle = alpha(p.color, .16); g.fill();
+    const bh = 70, bx = tp.x + GOLF.AIM_RING + 10, by = tp.y - bh / 2;
+    roundRectPath(g, bx, by, 12, bh, 6); g.fillStyle = "rgba(0,0,0,.14)"; g.fill();
+    if (power > 0) { roundRectPath(g, bx, by + bh * (1 - power), 12, bh * power, 6); g.fillStyle = power > GOLF.LOB_POWER ? p.color : alpha(p.color, .7); g.fill(); }
+    g.fillStyle = "#FFFFFF"; g.fillRect(bx - 3, by + bh * (1 - GOLF.LOB_POWER) - 1, 18, 2);
+    g.restore();
+    drawText(g, p.name, clamp(tp.x, 70, this.E.W - 70), tp.y - GOLF.AIM_RING - 14, { size: 13, weight: 600, color: "#FFFFFF" });
+  },
+  lobLanding(b) { const L = b.lob; return this.tracePath(L.sx, L.sy, L.dx, L.dy, L.D); },
+  drawMarker(g, pt, p) {
+    g.save(); g.lineWidth = 3; g.strokeStyle = p.color; g.fillStyle = alpha(p.color, .18);
+    g.beginPath(); g.arc(pt.x, pt.y, GOLF.LAND_RADIUS, 0, TAU); g.fill(); g.stroke();
+    g.strokeStyle = "#FFFFFF"; g.lineWidth = 1.5; g.beginPath(); g.arc(pt.x, pt.y, GOLF.LAND_RADIUS - 5, 0, TAU); g.stroke();
+    drawText(g, p.symbol, pt.x, pt.y + 1, { size: 18, color: p.color === "#FFCC00" ? "#1C1C1E" : "#FFFFFF" });
+    g.restore();
+  },
+  drawPreview(g, b, p, power) {
+    const d = b.dir || this.homeDir(b.p);
+    g.save(); g.fillStyle = "#FFFFFF";
+    if (power > GOLF.LOB_POWER) {                                       // dotted ARC to the landing marker
+      const pv = this.lobPreview(b.x, b.y, d, power);
+      for (let i = 1; i < pv.pts.length - 1; i++) { const q = pv.pts[i]; g.globalAlpha = 0.9; g.beginPath(); g.arc(q.x, q.y - q.h, 3.2, 0, TAU); g.fill(); }
+      g.globalAlpha = 1; this.drawMarker(g, pv.land, p);
+    } else if (power > 0) {                                             // where a ground shot rolls
+      const pts = this.groundPath(b.x, b.y, d, power);
+      g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 3; g.setLineDash([2, 10]); g.lineCap = "round";
+      g.beginPath(); g.moveTo(pts[0].x, pts[0].y); for (const q of pts) g.lineTo(q.x, q.y); g.stroke(); g.setLineDash([]);
+      const e = pts[pts.length - 1]; g.strokeStyle = p.color; g.beginPath(); g.arc(e.x, e.y, GOLF.BALL_R + 3, 0, TAU); g.stroke();
+    }
+    g.restore();
+  },
+  /* club: backswing while charging, follow-through right after the hit */
+  drawClub(g, b, power) {
+    if (!b.aim && b.swing <= 0) return;
+    const d = b.dir || this.homeDir(b.p), px = -d.y, py = d.x, R = GOLF.BALL_R;
+    let back;
+    if (b.aim) back = 18 + power * 34; else back = -(1 - b.swing) * 40 + b.swing * 18;   // swing through the ball
+    const o = b.aim ? b : (b.swingAt || b), ox = o.x, oy = o.y;
+    const hx = ox - d.x * (back + R), hy = oy - d.y * (back + R);
+    g.save(); g.strokeStyle = "#3A3A3C"; g.lineWidth = 4; g.lineCap = "round";
+    g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - d.x * 34 + px * 40, hy - d.y * 34 + py * 40); g.stroke();
+    g.translate(hx, hy); g.rotate(Math.atan2(d.y, d.x) + Math.PI / 2); roundRectPath(g, -12, -5, 24, 10, 4); g.fillStyle = this.E.players[b.p].color; g.fill();
+    g.restore();
+  },
+  drawBall(g, b, p, x, y, r) {
+    g.save();
+    const gr = g.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r);
+    gr.addColorStop(0, "#FFFFFF"); gr.addColorStop(1, "#D9D9DE"); g.fillStyle = gr;
+    g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.lineWidth = 2.5; g.strokeStyle = p.color; g.stroke();
+    // rolling: dimples move across the ball in the direction of travel
+    const sp = Math.hypot(b.vx, b.vy), mx = sp > 1 ? b.vx / sp : 0, my = sp > 1 ? b.vy / sp : 1, qx = -my, qy = mx;
+    g.beginPath(); g.arc(x, y, r - 1, 0, TAU); g.clip();
+    for (let k = 0; k < 6; k++) {
+      const ph = b.roll + k * 1.05, c = Math.cos(ph); if (c < 0) continue;
+      const along = Math.sin(ph) * r * 0.75, side = ((k % 3) - 1) * r * 0.45;
+      g.fillStyle = `rgba(120,120,128,${0.25 + c * 0.35})`; g.beginPath(); g.arc(x + mx * along + qx * side, y + my * along + qy * side, r * 0.13, 0, TAU); g.fill();
+    }
+    g.restore();
+    drawText(g, p.symbol, x, y + 1, { size: Math.round(r * 0.9), color: p.color === "#FFCC00" ? "#1C1C1E" : p.color });
+  },
+  endRound() { for (const b of this.balls) { b.aim = null; b.ai = null; } Sound.setRoll(0); },
+
+  /* ---------- built-in self-test: WordParty.GAMES.golf.selfTest() ---------- */
+  selfTest() {
+    const out = [], ok = (name, pass, detail) => out.push({ name, pass: !!pass, detail });
+    const cx = this.E.W / 2, cy = this.E.H / 2, mk = () => this.newBall(this.balls[0] ? this.balls[0].p : 0);
+    // 1. the ball always comes to rest, 2. max speed below the slingshot stone
+    let allRest = true, maxSp = 0;
+    for (const power of [0.1, 0.3, 0.5, 0.6, 0.75, 0.9, 1]) for (let a = 0; a < 8; a++) {
+      const b = mk(); Object.assign(b, { x: cx, y: cy }); const dir = { x: Math.cos(a * Math.PI / 4 + 0.3), y: Math.sin(a * Math.PI / 4 + 0.3) };
+      if (power <= GOLF.LOB_POWER) { const v = this.groundSpeed(power); b.vx = dir.x * v; b.vy = dir.y * v; b.state = "roll"; }
+      else { const { T, D } = this.lobPlan(power); b.lob = { sx: cx, sy: cy, dx: dir.x, dy: dir.y, T, D, t: 0 }; b.state = "lob"; maxSp = Math.max(maxSp, D / T); }
+      let tt = 0; while (b.state !== "rest" && tt < 30) { const r = this.stepBall(b, 1 / 120); if (r === "land") this.startBounces(b); maxSp = Math.max(maxSp, Math.hypot(b.vx, b.vy)); tt += 1 / 120; }
+      if (b.state !== "rest") allRest = false;
+    }
+    ok("Ball always comes to rest", allRest, "56 shots, every power and direction");
+    ok("Max ball speed far below the stone speed", maxSp <= GOLF.GOLF_MAX_SPEED + 1 && maxSp < GOLF.STONE_SPEED_MAX / 2, `max ${Math.round(maxSp)} px/s vs stone ${GOLF.STONE_SPEED_MAX} px/s`);
+    // 3. a hard lob stays in the air longer than a soft lob
+    const soft = this.lobPlan(0.65), hard = this.lobPlan(1);
+    ok("Hard lob flies longer than soft lob", hard.T > soft.T && hard.D > soft.D, `soft ${soft.T.toFixed(2)} s, hard ${hard.T.toFixed(2)} s`);
+    // 4. the lob preview is an arc, not a straight line
+    const pv = this.lobPreview(cx, cy, { x: 0, y: -1 }, 0.9), apex = Math.max(...pv.pts.map(q => q.h));
+    ok("Lob preview is an arc", apex > GOLF.LOB_APEX_HEIGHT * 0.9, `apex ${Math.round(apex)} of ${GOLF.LOB_APEX_HEIGHT}`);
+    // 5. the ball loses speed on each wall hit
+    const w = mk(); Object.assign(w, { x: this.E.W - GOLF.BALL_R - 1, y: cy, vx: 400, vy: 0, state: "roll" }); this.stepBall(w, 1 / 60);
+    ok("Ball loses 40 % speed at a wall", Math.abs(Math.hypot(w.vx, w.vy) - (400 - GOLF.GOLF_ROLL_DECEL / 60) * GOLF.GOLF_WALL_RESTITUTION) < 1, `400 → ${Math.round(Math.hypot(w.vx, w.vy))} px/s`);
+    // 6. the landing marker matches the real landing point (also with a wall reflection)
+    let worst = 0;
+    for (const [dx, dy, power] of [[0, -1, 0.8], [1, 0.2, 1], [-0.7, 0.7, 0.95]]) {
+      const n = Math.hypot(dx, dy), dir = { x: dx / n, y: dy / n }, mark = this.lobPreview(cx, cy, dir, power).land;
+      const b = mk(); const { T, D } = this.lobPlan(power); Object.assign(b, { x: cx, y: cy, state: "lob", lob: { sx: cx, sy: cy, dx: dir.x, dy: dir.y, T, D, t: 0 } });
+      let r = null, tt = 0; while (r !== "land" && tt < 5) { r = this.stepBall(b, 1 / 60); tt += 1 / 60; }
+      worst = Math.max(worst, Math.hypot(b.x - mark.x, b.y - mark.y));
+    }
+    ok("Landing marker matches the real landing point", worst < 1, `off by ${worst.toFixed(2)} px`);
+    return out;
+  },
 };
 
 /* ============================== 8. MINI GAME: QUIZ ("Kahoot") ============================== */
@@ -1048,7 +1380,7 @@ const Cars = {
   id: "cars", unit: "points", WALL: 44, CAR_R: 17, plateInset: 50,
   init(E) {
     this.E = E; this.smoke = []; this.walls = [];
-    this.cars = E.localPlayers.map(p => ({ p: p.idx, x: 0, y: 0, a: 0, vx: 0, vy: 0, dead: 0, won: false, stick: { id: null, x: 0, y: 0 } }));
+    this.cars = E.simPlayers.map(p => ({ p: p.idx, x: 0, y: 0, a: 0, vx: 0, vy: 0, dead: 0, won: false, stick: { id: null, x: 0, y: 0 } }));
     this.layout(); this.cars.forEach(c => this.respawn(c));
   },
   layout() {
@@ -1077,12 +1409,30 @@ const Cars = {
   /* start position: just outside the inner corner of the player's zone (phone: centre-bottom), facing the centre */
   start(pi) {
     const E = this.E, z = E.players[pi].zone;
-    if (E.personal) { const B = this.bounds; return { x: B.w / 2, y: B.h - this.WALL - 50, a: -Math.PI / 2 }; }
+    if (E.personal || !z) {
+      const B = this.bounds, k = E.players[pi].bot ? E.players.filter(p => p.bot && p.idx <= pi).length : 0;
+      return { x: B.w / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 70, y: B.h - this.WALL - 50, a: -Math.PI / 2 };
+    }
     const left = z.cx < E.W / 2, top = z.cy < E.H / 2;
     const x = left ? z.x + z.w + 40 : z.x - 40, y = top ? z.y + z.h + 30 : z.y - 30;
     return { x, y, a: Math.atan2(E.H / 2 - y, E.W / 2 - x) };
   },
-  respawn(c) { const s = this.start(c.p); Object.assign(c, { x: s.x, y: s.y, a: s.a, vx: 0, vy: 0, dead: 0, won: false }); },
+  respawn(c) { const s = this.start(c.p); Object.assign(c, { x: s.x, y: s.y, a: s.a, vx: 0, vy: 0, dead: 0, won: false, goal: null }); },
+  /* bot: picks a wall (right most of the time) and steers its car there with the same stick as a person */
+  bot(p, dt) {
+    const E = this.E, c = this.cars.find(o => o.p === p.idx); if (!c) return;
+    if (c.dead > 0 || c.won) { c.stick.x = c.stick.y = 0; return; }
+    p.next -= dt; if (p.next > 0) return;
+    if (!c.goal || !c.goal.active) {
+      const act = this.walls.filter(w => w.active); if (!act.length) return;
+      const right = act.find(w => w.i === E.round.correct), wrong = act.filter(w => w !== right);
+      c.goal = right && (Math.random() < 0.6 || !wrong.length) ? right : wrong[(Math.random() * wrong.length) | 0];
+    }
+    const s = this.seg[c.goal.side], tx = s.x + s.w / 2, ty = s.y + s.h / 2;
+    const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy) || 1, wob = Math.sin(E.time * 2.3 + c.p) * 0.12;
+    const a = Math.atan2(dy, dx) + wob, m = d < 120 ? 0.75 : 1;
+    c.stick.x = Math.cos(a) * m; c.stick.y = Math.sin(a) * m;
+  },
   startRound(E, round) {
     const sides = shuffle(["top", "right", "bottom", "left"]);            // shuffle wall positions every round
     this.walls = round.options.map((word, i) => ({ i, word, side: sides[i], active: true, flash: 0 }));
@@ -1184,7 +1534,8 @@ const Cars = {
     }
     // joysticks (rotated with each zone)
     for (const c of this.cars) {
-      const p = E.players[c.p], z = p.zone, jb = this.joyBase(z);
+      const p = E.players[c.p], z = p.zone; if (!z) continue;
+      const jb = this.joyBase(z);
       g.save(); z.apply(g);
       g.beginPath(); g.arc(jb.lx, jb.ly, jb.R, 0, TAU); g.fillStyle = T.dark ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.06)"; g.fill();
       g.lineWidth = 2; g.strokeStyle = alpha(p.color, .6); g.stroke();
@@ -1218,15 +1569,15 @@ const Net = {
     try { this.client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { realtime: { params: { eventsPerSecond: 20 } } }); } catch (e) { return false; }
     return true;
   },
-  open(name, key, onMsg, onSync) {
-    if (this.local) return this.openLocal(name, key, onMsg, onSync);
+  open(name, key, onMsg, onSync, onStatus) {
+    if (this.local) { setTimeout(() => onStatus && onStatus("SUBSCRIBED"), 50); return this.openLocal(name, key, onMsg, onSync); }
     const ch = this.client.channel("wordparty-" + name, { config: { broadcast: { self: false }, presence: { key } } });
     let meta = null, ready = false;
     ch.on("broadcast", { event: "m" }, ({ payload }) => onMsg(payload));
     ch.on("presence", { event: "sync" }, () => onSync(Object.values(ch.presenceState()).map(a => a[0]).filter(Boolean)));
-    ch.subscribe(status => {
+    ch.subscribe((status, err) => {
       if (status === "SUBSCRIBED") { ready = true; if (meta) ch.track(meta); }
-      else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") Online.error("Could not connect. Check your internet connection.");
+      if (onStatus) onStatus(status, err);
     });
     return {
       send: p => ch.send({ type: "broadcast", event: "m", payload: p }),
@@ -1313,14 +1664,37 @@ const Online = {
     $("#onJoin").style.display = "none"; $("#onCode").textContent = code;
     $("#onStatus").innerHTML = `<span class="spin"></span>Connecting…`;
     this.enterRoom("r" + code, false);
-    setTimeout(() => { if (this.room && !this.started && !this.hostId) this.error("No room with this code. Check the letters and try again."); }, 7000);
+    setTimeout(() => { if (this.room && !this.started && !this.hostId) this.error(this.connected ? "No room with this code yet. Check the letters, and make sure your friend's room screen is still open." : "Could not connect to the game server. Check your internet and try again."); }, 10000);
   },
 
   /* ---- inside a room ---- */
+  /* Who is in the room comes from two sources, so joining still works if one fails:
+     Realtime presence, and a small "hello" message every phone sends every 2 seconds. */
   enterRoom(name, host, expected) {
     this.roomName = name; this.isHostRoom = host; this.expected = expected || null; this.hostId = host ? this.myId : null;
-    this.room = Net.open(name, this.myId, p => this.onRoomMsg(p), list => this.onRoomSync(list));
-    this.room.track({ id: this.myId, name: this.name(), host, since: Date.now() });
+    this.peers = {}; this.presence = []; this.connected = false;
+    this.meta = { id: this.myId, name: this.name(), host, since: Date.now() };
+    this.room = Net.open(name, this.myId, p => this.onRoomMsg(p), list => { this.presence = list; this.refreshMembers(); }, (st, err) => this.onStatus(st, err));
+    this.room.track(this.meta);
+    this.refreshMembers();
+    clearInterval(this.hb);
+    this.hb = setInterval(() => { if (this.connected) this.toAll({ t: "hello", meta: this.meta }); this.refreshMembers(); }, 2000);
+  },
+  onStatus(st, err) {
+    if (st === "SUBSCRIBED") {
+      this.connected = true; this.toAll({ t: "hello", meta: this.meta });
+      if (!this.started && !this.isHostRoom && !this.hostId) $("#onStatus").innerHTML = `<span class="spin"></span>Connected. Looking for the room…`;
+    } else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") {
+      this.connected = false;
+      if (!this.started && this.room) this.error(`Could not connect to the game server (${st}${err && err.message ? ": " + err.message : ""}). Check your internet and try again.`);
+    }
+  },
+  refreshMembers() {
+    const now = Date.now(), byId = {};
+    for (const m of this.presence || []) byId[m.id] = m;
+    for (const id in this.peers || {}) if (now - this.peers[id].seen < 7000) byId[id] = this.peers[id].meta;
+    if (this.meta) byId[this.myId] = this.meta;
+    this.onRoomSync(Object.values(byId));
   },
   onRoomSync(list) {
     this.members = list.slice().sort((a, b) => (b.host - a.host) || a.since - b.since);
@@ -1365,6 +1739,12 @@ const Online = {
   broadcastScores(pi, pts) { this.toAll({ t: "scores", s: E.players.map(p => p.score), pop: [pi, pts] }); },
 
   onRoomMsg(m) {
+    if (m.t === "hello" && m.meta && m.meta.id) {
+      const isNew = !this.peers[m.meta.id];
+      this.peers[m.meta.id] = { meta: m.meta, seen: Date.now() };
+      if (isNew) { this.toAll({ t: "hello", meta: this.meta }); this.refreshMembers(); }
+      return;
+    }
     if (m.to === "host") {                 // messages for the host
       if (!E.online || !E.isHost) return;
       if (m.no !== E.roundNo) return;      // stale message from an earlier round
@@ -1394,7 +1774,7 @@ const Online = {
   },
   reset() { this.leave(); this.mode = null; this.started = false; this.members = []; this.hostId = null; },
   leave() {
-    clearInterval(this.uiTimer);
+    clearInterval(this.uiTimer); clearInterval(this.hb);
     if (this.room) { this.room.leave(); this.room = null; }
     this.isHostRoom = false;
   },
@@ -1404,22 +1784,15 @@ function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<"
 
 /* Bots: computer players that the host runs. They answer after a few seconds and are right most of the time. */
 const Bots = {
-  startRound() { for (const p of E.players) if (p.bot) p.next = rand(3, 8); },
+  startRound() { for (const p of E.players) if (p.bot) { p.next = E.gameId === "kahoot" ? rand(3, 8) : rand(1.2, 2.5); } },
   update(dt) {
     for (const p of E.players) {
       if (!p.bot || E.state !== "round") continue;
+      if (E.gameId !== "kahoot") { if (E.game.bot) E.game.bot(p, dt); continue; }   // golf / cars: a visible ball or car
       p.next -= dt; if (p.next > 0) continue;
-      const right = Math.random() < 0.6;
-      if (E.gameId === "kahoot") {
-        if (E.answers.some(a => a.p === p.idx)) { p.next = 99; continue; }
-        const wrong = [0, 1, 2, 3].filter(i => i !== E.round.correct);
-        E.quizAnswer(p.idx, right ? E.round.correct : wrong[(Math.random() * 3) | 0]); p.next = 99;
-      } else {
-        const golf = E.gameId === "golf";
-        if (right) { E.award(p.idx, golf ? CONFIG.GOLF_RIGHT : CONFIG.CAR_RIGHT); E.requestEnd(); }
-        else E.award(p.idx, golf ? CONFIG.GOLF_WRONG : CONFIG.CAR_WRONG);
-        p.next = rand(2.5, 5);
-      }
+      if (E.answers.some(a => a.p === p.idx)) { p.next = 99; continue; }
+      const right = Math.random() < 0.6, wrong = [0, 1, 2, 3].filter(i => i !== E.round.correct);
+      E.quizAnswer(p.idx, right ? E.round.correct : wrong[(Math.random() * 3) | 0]); p.next = 99;
     }
   },
 };
