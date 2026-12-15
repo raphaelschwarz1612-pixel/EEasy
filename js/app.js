@@ -553,10 +553,8 @@
     ];
     return '<div class="stack">' +
       '<div class="card"><h2 style="font-size:20px;margin-bottom:6px">Word Party</h2>' +
-      '<p class="muted" style="margin-bottom:16px">Hear a German word and race to find the English one. 10 rounds per game. ' +
-      'Play alone on your phone, with up to 4 people around one tablet, or online with friends: each on their own phone, joining with your room code.</p>' +
-      '<button class="btn-block" data-action="open-game" style="font-size:18px;padding:16px">Start Word Party</button>' +
-      '<p class="muted" style="margin-top:10px;font-size:13px">Tip: if no friend joins your room within 2 minutes, a bot plays with you.</p></div>' +
+
+      '<button class="btn-block" data-action="open-game" style="font-size:18px;padding:16px;margin-top:10px">Start Word Party</button></div>' +
       '<div class="two-col">' + games.map(function (g) {
         return '<div class="card"><h3 style="font-size:16px;margin:0 0 4px">' + esc(g[0]) + '</h3><p class="muted" style="font-size:14px">' + esc(g[1]) + '</p></div>';
       }).join('') + '</div></div>';
