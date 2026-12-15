@@ -4,6 +4,6 @@
 // While these are empty, the app runs in demo mode and saves progress on the device only.
 
 window.APP_CONFIG = {
-  supabaseUrl: '',      // e.g. 'https://abcdefghijkl.supabase.co'
-  supabaseAnonKey: ''   // the long "anon public" key
+  supabaseUrl: 'https://wmdymhmtwkwrsoqoumes.supabase.co',
+  supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndtZHltaG10d2t3cnNvcW91bWVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMzM0MDMsImV4cCI6MjExMjkwOTQwM30.klViD1ZxmeIxISdN0LZ7OYN4VR9sOpPFtiweTGa5Dlc'
 };
