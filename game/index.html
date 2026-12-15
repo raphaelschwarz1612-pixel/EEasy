@@ -17,13 +17,13 @@
 :root{
   --red:#FF3B30; --blue:#007AFF; --yellow:#FFCC00; --green:#34C759;
   /* Same Apple-style colours as the EEasy app (css/style.css) */
-  --bg:#F2F2F7; --card:rgba(255,255,255,.94); --label:#1C1C1E; --label2:#6E6E73;
+  --bg:#F2F2F7; --card:rgba(255,255,255,.94); --label:#1C1C1E; --label2:#1C1C1E;
   --sep:rgba(60,60,67,.12); --fill:rgba(118,118,128,.12); --accent:#007AFF; --accent-dark:#0062CC;
   --shadow:0 1px 2px rgba(0,0,0,.06),0 18px 50px rgba(0,0,0,.12);
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue","Segoe UI",Roboto,system-ui,sans-serif;
 }
 body.dark{
-  --bg:#000; --card:rgba(28,28,30,.94); --label:#F5F5F7; --label2:#98989D;
+  --bg:#000; --card:rgba(28,28,30,.94); --label:#F5F5F7; --label2:#F5F5F7;
   --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --accent:#0A84FF; --accent-dark:#0071E3;
   --shadow:0 18px 50px rgba(0,0,0,.6),0 0 0 .5px rgba(255,255,255,.12);
 }
@@ -77,7 +77,8 @@ h1{font-size:40px;font-weight:700;letter-spacing:-.025em;margin:0;line-height:1.
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%236E6E73' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 16px center}
 label.label{display:block}
-.hint{font-size:17px;color:var(--label2);margin:8px 2px 0}
+.hint{font-size:17px;color:var(--label);margin:8px 2px 0}
+.hint:empty{display:none}
 .icon-btn svg{display:block}
 /* Phones: title under the icon buttons, full-width buttons */
 @media (max-width:600px){
@@ -155,7 +156,6 @@ body.cartoon .pop{animation-timing-function:cubic-bezier(.3,1.8,.5,1)}
       <a class="icon-btn" href="../#party" aria-label="Back to EEasy"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
       <div>
         <h1>Word Party</h1>
-        <p class="sub">Hear the German word, find the English one.</p>
       </div>
       <div class="spacer"></div>
       <button class="icon-btn" data-act="mute" aria-label="Sound on/off"></button>
@@ -168,7 +168,6 @@ body.cartoon .pop{animation-timing-function:cubic-bezier(.3,1.8,.5,1)}
       <option value="kahoot">Quiz</option>
       <option value="cars">Car Rumble</option>
     </select>
-    <p class="hint" id="gameDesc"></p>
     <div class="label">Play on this device</div>
     <div class="row" style="margin-top:0;flex-wrap:nowrap">
       <select id="countSel" class="field select" style="flex:1;min-width:0">
@@ -179,14 +178,13 @@ body.cartoon .pop{animation-timing-function:cubic-bezier(.3,1.8,.5,1)}
       </select>
       <button class="btn primary" data-act="playLocal">Play</button>
     </div>
-    <p class="hint" id="soloNote"></p>
     <div class="label">Play online with friends</div>
     <input id="onlineName" class="field" maxlength="16" placeholder="Your name" autocomplete="nickname">
     <div class="row" style="margin-top:12px">
       <button class="btn" style="flex:1" data-act="hostRoom">Create room</button>
       <button class="btn" style="flex:1" data-act="joinShow">Join room</button>
     </div>
-    <p class="hint" id="onlineNote">Everyone plays on their own phone. Only friends with your room code can join.</p>
+    <p class="hint" id="onlineNote"></p>
   </div>
 </div>
 
@@ -785,7 +783,7 @@ const E = {
   },
   drawPlates(g) {
     const { w, h, compact, spots } = this.plateRect();
-    const r = this.round, T = this.theme, sub = T.dark ? "#98989D" : "#6E6E73";
+    const r = this.round, T = this.theme, sub = T.dark ? "#F5F5F7" : "#1C1C1E";
     for (const [x, y, rot] of spots) {
       g.save(); g.translate(x, y); g.rotate(rot);
       roundRectPath(g, -w / 2, -h / 2, w, h, 24); g.fillStyle = T.plate; g.fill();
@@ -1633,7 +1631,7 @@ const Kahoot = {
         if (reveal && ok) { g.lineWidth = 5; g.strokeStyle = T.dark ? "#FFFFFF" : "#1C1C1E"; roundRectPath(g, b.x - 4, b.y - 4, b.w + 8, b.h + 8, 19); g.stroke(); }
         g.restore();
       });
-      if (ch >= 0 && !reveal) drawText(g, "Locked", z.w / 2, z.ctrl.y + z.ctrl.h + 12, { size: 16, weight: 600, color: T.dark ? "#98989D" : "#6E6E73" });
+      if (ch >= 0 && !reveal) drawText(g, "Locked", z.w / 2, z.ctrl.y + z.ctrl.h + 12, { size: 16, weight: 600, color: T.dark ? "#F5F5F7" : "#1C1C1E" });
       g.restore();
     }
   },
@@ -2112,10 +2110,7 @@ function toggleFullscreen() {
   } catch (e) { toast("Fullscreen is not available here."); }
 }
 function refreshMenu() {
-  $("#gameSel").value = E.gameId; $("#gameDesc").textContent = GAME_INFO[E.gameId];
-  const n = +$("#countSel").value, best = localStorage.getItem(bestKey());
-  $("#soloNote").textContent = n === 1 ? "Solo: beat your personal best" + (best !== null ? ` (${fmtScore(Number(best))})` : "") + "."
-    : "Put the device flat on the table. Everyone sits at a corner.";
+  $("#gameSel").value = E.gameId;
   if (!$("#onlineName").value) $("#onlineName").value = localStorage.getItem("wp_name") || eeasyUsername() || "";
 }
 /* use the EEasy username if the person is signed in to the app on this device */
