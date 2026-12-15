@@ -164,6 +164,7 @@ body.cartoon .pop{animation-timing-function:cubic-bezier(.3,1.8,.5,1)}
     <label class="label" for="gameSel">Mini game</label>
     <select id="gameSel" class="field select">
       <option value="golf">Golf</option>
+      <option value="sling">Slingshot</option>
       <option value="kahoot">Quiz</option>
       <option value="cars">Car Rumble</option>
     </select>
@@ -272,6 +273,7 @@ const CONFIG = {
   KAHOOT_POINTS: [1000, 700, 400, 200],
   KAHOOT_WRONG: -300,
   GOLF_RIGHT: 100, GOLF_TRICK: 200, GOLF_WRONG: -50,   // trickshot: the ball touched a wall first
+  SLING_RIGHT: 100, SLING_SNIPER: 50, SLING_WRONG: -50,   // sniper: the stone flew a long way
   CAR_RIGHT: 1, CAR_WRONG: -1,
   BOT_WAIT: 120,       // online: seconds to wait for a human opponent before a bot joins
 };
@@ -321,6 +323,7 @@ const ICONS = {
 };
 const GAME_INFO = {
   golf: "Touch the ring around your ball to aim, hold to charge, let go to hit. Over 60 % power the ball flies in a high lob. Bounce off a wall first for a trickshot (+200).",
+  sling: "Pull back from your slingshot and let go. The fast stone bounces off up to 2 walls. 3 stones per round. Hit from far away for a sniper bonus (+50).",
   kahoot: "Tap the right answer. The faster you are, the more points you get.",
   cars: "Steer your car with the joystick and crash into the wall with the right word.",
 };
@@ -438,6 +441,8 @@ const Sound = {
       case "wrong": this.tone(220, 0.3, "sawtooth", 0.09, 0, 140); break;
       case "pop": this.noise(0.12, 0.35, 2200); this.tone(600, 0.08, "sine", 0.12, 0, 1400); break;
       case "thock": this.tone(190, 0.09, "sine", 0.3, 0, 120); this.noise(0.04, 0.3, 650); break;   // club hits the heavy ball
+      case "twang": this.tone(140, 0.22, "triangle", 0.22, 0, 90); this.tone(420, 0.12, "sawtooth", 0.05, 0, 260); this.noise(0.05, 0.25, 1800); break;   // rubber band
+      case "clack": { const n = performance.now(); if (n - this.lastBump < 60) return; this.lastBump = n; this.noise(0.05, 0.4, 2600); this.tone(1400, 0.03, "square", 0.05); break; }   // stone on a wall
       case "land": this.noise(0.12, 0.35, 220); this.tone(110, 0.1, "sine", 0.18); break;
       case "lock": this.tone(520, 0.08, "square", 0.06); break;
       case "bump": { const n = performance.now(); if (n - this.lastBump < 90) return; this.lastBump = n; this.noise(0.1, 0.35, 300); break; }
@@ -498,6 +503,10 @@ const THEMES = {
         for (const s of shades) { g.strokeStyle = s; g.beginPath();
           for (let i = 0; i < W * H / 260; i++) { const x = Math.random() * W, y = Math.random() * H, l = 3 + Math.random() * 5; g.moveTo(x, y); g.lineTo(x + rand(-2, 2), y - l); }
           g.stroke(); }
+      } else if (game === "sling") {                         // dry dirt field with pebbles
+        g.fillStyle = "#B59A73"; g.fillRect(0, 0, W, H);
+        for (let i = 0; i < W * H / 900; i++) { g.fillStyle = ["rgba(90,65,40,.10)", "rgba(255,240,210,.10)", "rgba(70,50,30,.08)"][i % 3]; g.beginPath(); g.arc(Math.random() * W, Math.random() * H, rand(6, 22), 0, TAU); g.fill(); }
+        for (let i = 0; i < W * H / 2600; i++) { g.fillStyle = ["#8E8378", "#A39787", "#756B60"][i % 3]; g.beginPath(); g.ellipse(Math.random() * W, Math.random() * H, rand(1.5, 4), rand(1, 3), rand(0, 3), 0, TAU); g.fill(); }
       } else if (game === "kahoot") {                        // wooden planks
         const ph = 88;
         for (let y = 0, i = 0; y < H; y += ph, i++) {
@@ -1294,6 +1303,263 @@ const Golf = {
   },
 };
 
+/* ============================== 9b. MINI GAME: SLINGSHOT ============================== */
+/* A fast, straight stone (the opposite of the heavy golf ball). Pull back from your slingshot and let go:
+   the stone flies the other way, bounces off at most MAX_RICOCHETS walls and is gone after that.
+   Only SLING.AMMO stones per round. A hit from far away earns a sniper bonus. */
+const SLING = {
+  STONE_SPEED_MIN: 700,         // px/s at a short pull
+  STONE_SPEED_MAX: 1800,        // px/s at a full pull (golf ball max is 650)
+  MAX_RICOCHETS: 2,             // wall bounces; the third wall touch ends the stone
+  MAX_PULL: 110,                // px of pull for full power
+  STONE_R: 8,
+  AMMO: 3,                      // stones per player per round
+  RELOAD: 0.35,                 // s between two shots
+  SNIPER_DIST: 420,             // px of flight for the sniper bonus
+  LIFE: 2.5,                    // s before a stone falls down
+};
+const Sling = {
+  id: "sling", unit: "pts",
+  init(E) {
+    this.E = E; this.bubbles = []; this.stones = []; this.parts = []; this.popups = [];
+    this.slings = E.simPlayers.map(p => ({ p: p.idx, pull: null, ammo: SLING.AMMO, reload: 0, ai: null, kick: 0 }));
+  },
+  layout() { const { W, H } = this.E; for (const u of this.bubbles) { u.x = clamp(u.x, u.r, W - u.r); u.y = clamp(u.y, u.r, H - u.r); } },
+  /* the pouch sits in the player's control area; a bot's sits above the control bar */
+  pouch(pi) {
+    const E = this.E, z = E.players[pi].zone;
+    if (!z) { const k = E.players.filter(p => p.bot && p.idx < pi).length; return { x: clamp(E.W - 110 - k * 150, 80, E.W - 80), y: (E.arena.h || E.H) - 60 }; }
+    return z.toScreen(z.w * 0.5, z.ctrl.y + z.ctrl.h * 0.38);
+  },
+  forward(pi) {
+    const E = this.E, z = E.players[pi].zone, o = this.pouch(pi);
+    const a = z ? z.toScreen(z.w * 0.5, 0) : { x: E.W / 2, y: (E.arena.h || E.H) / 2 }, d = Math.hypot(a.x - o.x, a.y - o.y) || 1;
+    return { x: (a.x - o.x) / d, y: (a.y - o.y) / d };
+  },
+  bounds() { const r = SLING.STONE_R; return { x0: r, y0: r, x1: this.E.W - r, y1: this.E.H - r }; },
+  speed(power) { return SLING.STONE_SPEED_MIN + (SLING.STONE_SPEED_MAX - SLING.STONE_SPEED_MIN) * clamp(power, 0, 1); },
+
+  startRound(E, round) {
+    for (const s of this.slings) { s.ammo = SLING.AMMO; s.pull = null; s.ai = null; s.reload = 0; }
+    this.stones = [];
+    const { W, H, zw, arena } = E, R = E.personal ? clamp(Math.min(W, arena.h) * 0.1, 38, 72) : clamp(Math.min(W, H) * 0.09, 44, 74);
+    const top = E.personal ? Math.min(arena.h * 0.45, E.plateRect().h + 20 + R) : H * 0.3;
+    const bottom = E.personal ? Math.max(top, arena.h - R - 90) : H * 0.7;
+    const xmin = E.personal ? R : Math.max(R, zw * 0.7), xmax = E.personal ? W - R : Math.min(W - R, W - zw * 0.7);
+    this.bubbles = [];
+    round.options.forEach((word, i) => {
+      let x, y, tries = 0;
+      do { x = rand(xmin, xmax); y = rand(top, bottom); tries++; }
+      while (tries < 80 && this.bubbles.some(o => Math.hypot(o.x - x, o.y - y) < o.r + R + 10));
+      const a = rand(0, TAU), sp = rand(40, 70);      // they drift a bit faster than in golf: a fast stone can catch them
+      this.bubbles.push({ i, word, x, y, r: R, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, alive: true, pop: 0 });
+    });
+  },
+
+  /* ---------- input: pull back from the slingshot, let go to shoot ---------- */
+  power(s) { return s.pull ? clamp(s.pull.d / SLING.MAX_PULL, 0, 1) : 0; },
+  onInput(ev) {
+    const E = this.E;
+    if (ev.type === "down") {
+      if (!E.canPlay()) return;
+      let s = this.slings.find(o => o.p === ev.player && !E.players[o.p].bot);
+      if (!s) s = this.slings.find(o => !E.players[o.p].bot && E.isLocal(E.players[o.p]) && (() => { const q = this.pouch(o.p); return Math.hypot(ev.x - q.x, ev.y - q.y) < 70; })());
+      if (!s || s.pull || s.ammo <= 0 || s.reload > 0) return;
+      s.pull = { id: ev.id, d: 0, dir: this.forward(s.p) }; this.drag(s, ev);
+    } else {
+      const s = this.slings.find(o => o.pull && o.pull.id === ev.id && !o.ai); if (!s) return;
+      this.drag(s, ev);
+      if (ev.type === "up" || ev.type === "cancel") {
+        const pw = this.power(s), dir = s.pull.dir; s.pull = null;
+        if (ev.type === "up" && pw > 0.12 && E.canPlay()) this.fire(s, dir, pw);
+      }
+    }
+  },
+  /* the stone flies opposite to the pull, like a real slingshot */
+  drag(s, ev) {
+    const o = this.pouch(s.p), dx = o.x - ev.x, dy = o.y - ev.y, d = Math.hypot(dx, dy);
+    s.pull.d = Math.min(d, SLING.MAX_PULL); if (d > 10) s.pull.dir = { x: dx / d, y: dy / d };
+  },
+  fire(s, dir, power) {
+    const o = this.pouch(s.p), v = this.speed(power);
+    this.stones.push({ p: s.p, x: o.x, y: o.y, vx: dir.x * v, vy: dir.y * v, walls: 0, dist: 0, t: 0, trail: [] });
+    s.ammo--; s.reload = SLING.RELOAD; s.kick = 1; Sound.play("twang");
+  },
+
+  /* ---------- bot: picks a bubble, pulls back slowly (you see the band stretch), lets go ---------- */
+  bot(p, dt) {
+    const E = this.E, s = this.slings.find(o => o.p === p.idx); if (!s) return;
+    if (s.ammo <= 0 || s.reload > 0) return;
+    if (!s.ai) {
+      p.next -= dt; if (p.next > 0) return;
+      const alive = this.bubbles.filter(u => u.alive); if (!alive.length) return;
+      const right = alive.find(u => u.i === E.round.correct), wrong = alive.filter(u => u !== right);
+      const u = right && (Math.random() < 0.6 || !wrong.length) ? right : wrong[(Math.random() * wrong.length) | 0];
+      s.ai = { u, power: rand(0.55, 1), jit: rand(-0.05, 0.05) };
+      s.pull = { id: "bot" + s.p, d: 0, dir: this.forward(s.p) };
+    }
+    const ai = s.ai, u = ai.u;
+    if (!u.alive || !E.canPlay()) { s.ai = null; s.pull = null; p.next = rand(0.3, 0.8); return; }
+    const o = this.pouch(s.p); let tx = u.x, ty = u.y;
+    for (let k = 0; k < 2; k++) { const t = Math.hypot(tx - o.x, ty - o.y) / this.speed(ai.power); tx = u.x + u.vx * t; ty = u.y + u.vy * t; }
+    const want = Math.atan2(ty - o.y, tx - o.x) + ai.jit;
+    let cur = Math.atan2(s.pull.dir.y, s.pull.dir.x), diff = Math.atan2(Math.sin(want - cur), Math.cos(want - cur));
+    cur += clamp(diff, -4 * dt, 4 * dt); s.pull.dir = { x: Math.cos(cur), y: Math.sin(cur) };
+    s.pull.d = Math.min(SLING.MAX_PULL * ai.power, s.pull.d + SLING.MAX_PULL * 1.2 * dt);
+    if (s.pull.d >= SLING.MAX_PULL * ai.power - 0.5 && Math.abs(diff) < 0.03) {
+      const dir = s.pull.dir; s.pull = null; s.ai = null; p.next = rand(0.8, 1.8);
+      this.fire(s, dir, ai.power);
+    }
+  },
+
+  /* ---------- physics ---------- */
+  /* one step for a stone; returns "gone" when it hit its third wall or fell down */
+  stepStone(st, dt) {
+    const B = this.bounds();
+    st.t += dt; const dx = st.vx * dt, dy = st.vy * dt; st.x += dx; st.y += dy; st.dist += Math.hypot(dx, dy);
+    let wall = false;
+    if (st.x < B.x0) { st.x = 2 * B.x0 - st.x; st.vx = -st.vx; wall = true; } else if (st.x > B.x1) { st.x = 2 * B.x1 - st.x; st.vx = -st.vx; wall = true; }
+    if (st.y < B.y0) { st.y = 2 * B.y0 - st.y; st.vy = -st.vy; wall = true; } else if (st.y > B.y1) { st.y = 2 * B.y1 - st.y; st.vy = -st.vy; wall = true; }
+    if (wall) { st.walls++; if (st.walls > SLING.MAX_RICOCHETS) return "gone"; return "wall"; }
+    if (st.t > SLING.LIFE) return "gone";
+    return null;
+  },
+  update(dt) {
+    const E = this.E, { W, H } = E;
+    for (const u of this.bubbles) {
+      if (!u.alive) { u.pop += dt; continue; }
+      u.x += u.vx * dt; u.y += u.vy * dt;
+      if (u.x < u.r) { u.x = u.r; u.vx = Math.abs(u.vx); } if (u.x > W - u.r) { u.x = W - u.r; u.vx = -Math.abs(u.vx); }
+      if (u.y < u.r) { u.y = u.r; u.vy = Math.abs(u.vy); } if (u.y > H - u.r) { u.y = H - u.r; u.vy = -Math.abs(u.vy); }
+      for (const p of E.players) { if (!p.zone) continue; const n = circleRect(u, u.r, p.zone); if (n) reflect(u, n.nx, n.ny, 1); }
+    }
+    for (let i = 0; i < this.bubbles.length; i++) for (let j = i + 1; j < this.bubbles.length; j++) {
+      const a = this.bubbles[i], b = this.bubbles[j]; if (a.alive && b.alive) collideCircles(a, b, a.r, b.r, 1);
+    }
+    for (const s of this.slings) { s.reload = Math.max(0, s.reload - dt); s.kick = Math.max(0, s.kick - dt * 6); }
+    for (const st of this.stones) {
+      // sub-steps so a fast stone can't jump over a bubble
+      const n = Math.max(1, Math.ceil(Math.hypot(st.vx, st.vy) * dt / 10));
+      for (let k = 0; k < n && !st.dead; k++) {
+        const r = this.stepStone(st, dt / n);
+        if (r === "wall") { Sound.play("clack"); this.chips(st.x, st.y); }
+        if (r === "gone") { st.dead = true; this.chips(st.x, st.y); break; }
+        if (this.hitTest(st)) st.dead = true;
+      }
+      st.trail.push({ x: st.x, y: st.y }); if (st.trail.length > 6) st.trail.shift();
+    }
+    this.stones = this.stones.filter(st => !st.dead);
+    for (const p of this.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .9; p.vy *= .9; p.life -= dt; }
+    this.parts = this.parts.filter(p => p.life > 0);
+    for (const q of this.popups) q.t += dt; this.popups = this.popups.filter(q => q.t < 1.2);
+  },
+  hitTest(st) {
+    const E = this.E; if (E.state !== "round") return false;
+    const u = this.bubbles.find(o => o.alive && Math.hypot(o.x - st.x, o.y - st.y) < o.r + SLING.STONE_R); if (!u) return false;
+    const right = u.i === E.round.correct;
+    u.alive = false; u.pop = 0; this.burst(u.x, u.y, right ? "#34C759" : "#FF3B30"); Sound.play("pop");
+    if (right) {
+      const sniper = st.dist >= SLING.SNIPER_DIST;
+      if (sniper) this.popups.push({ x: u.x, y: u.y, t: 0, text: "Sniper!" });
+      E.award(st.p, CONFIG.SLING_RIGHT + (sniper ? CONFIG.SLING_SNIPER : 0)); E.requestEnd();
+    } else E.award(st.p, CONFIG.SLING_WRONG);
+    return true;
+  },
+  burst(x, y, color) { for (let i = 0; i < 16; i++) { const a = rand(0, TAU), s = rand(80, 240); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.6, c: color, r: 4 }); } },
+  chips(x, y) { for (let i = 0; i < 5; i++) { const a = rand(0, TAU), s = rand(60, 160); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.3, c: "#8E8378", r: 2 }); } },
+  /* aim line: straight, shows the first wall bounces; longer with more power */
+  aimPath(o, dir, power) {
+    const B = this.bounds(); let x = o.x, y = o.y, dx = dir.x, dy = dir.y, left = 140 + power * 260; const pts = [{ x, y }];
+    for (let k = 0; k <= SLING.MAX_RICOCHETS && left > 0; k++) {
+      const tx = dx > 0 ? (B.x1 - x) / dx : dx < 0 ? (B.x0 - x) / dx : Infinity, ty = dy > 0 ? (B.y1 - y) / dy : dy < 0 ? (B.y0 - y) / dy : Infinity;
+      const t = Math.min(tx, ty, left); x += dx * t; y += dy * t; left -= t; pts.push({ x, y });
+      if (t === tx) dx = -dx; else if (t === ty) dy = -dy;
+    }
+    return pts;
+  },
+
+  /* ---------- drawing ---------- */
+  render(g) {
+    const E = this.E, T = E.theme, t = E.time, reveal = E.state === "reveal";
+    for (const u of this.bubbles) {
+      const isCorrect = E.round && u.i === E.round.correct;
+      if (!u.alive && !(reveal && isCorrect)) {
+        if (u.pop < 0.3) { g.save(); g.globalAlpha = 1 - u.pop / 0.3; g.lineWidth = 3; g.strokeStyle = T.text; g.beginPath(); g.arc(u.x, u.y, u.r * (1 + u.pop * 2), 0, TAU); g.stroke(); g.restore(); }
+        continue;
+      }
+      g.save(); if (reveal && !isCorrect) g.globalAlpha = 0.3;
+      shapeCircle(g, u.x, u.y, u.r, T.neutral, {});
+      if (reveal && isCorrect) { g.lineWidth = 6; g.strokeStyle = "#34C759"; g.beginPath(); g.arc(u.x, u.y, u.r + 8 + Math.sin(t * 8) * 3, 0, TAU); g.stroke(); }
+      if (E.personal) drawText(g, u.word, u.x, u.y, { size: Math.round(clamp(u.r * 0.42, 18, 30)), color: T.onFill(T.neutral), maxW: u.r * 1.7, min: 14 });
+      else dualText(g, u.word, u.x, u.y, u.r, T.onFill(T.neutral));
+      g.restore();
+    }
+    for (const s of this.slings) this.drawSling(g, s);
+    for (const st of this.stones) {                                   // short motion streak + the stone
+      const p = E.players[st.p];
+      for (let i = 1; i < st.trail.length; i++) { const a = st.trail[i - 1], b = st.trail[i];
+        g.strokeStyle = `rgba(255,255,255,${0.1 + i * 0.07})`; g.lineWidth = SLING.STONE_R * (0.6 + i * 0.12); g.lineCap = "round";
+        g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+      this.drawStone(g, st.x, st.y, p.color);
+    }
+    for (const q of this.parts) { g.globalAlpha = clamp(q.life / 0.6, 0, 1); g.fillStyle = q.c; g.beginPath(); g.arc(q.x, q.y, q.r, 0, TAU); g.fill(); }
+    g.globalAlpha = 1;
+    for (const q of this.popups) drawText(g, q.text, q.x, q.y - 40 - q.t * 30, { size: 28, color: "#FFFFFF" });
+  },
+  drawStone(g, x, y, ring) {
+    g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(x + 3, y + 4, SLING.STONE_R, SLING.STONE_R * 0.6, 0, 0, TAU); g.fill();
+    const gr = g.createRadialGradient(x - 3, y - 3, 1, x, y, SLING.STONE_R);
+    gr.addColorStop(0, "#B9B2A8"); gr.addColorStop(1, "#6F665C"); g.fillStyle = gr;
+    g.beginPath(); g.arc(x, y, SLING.STONE_R, 0, TAU); g.fill(); g.lineWidth = 2; g.strokeStyle = ring; g.stroke();
+  },
+  drawSling(g, s) {
+    const E = this.E, p = E.players[s.p], o = this.pouch(s.p), f = this.forward(s.p), side = { x: -f.y, y: f.x };
+    const pw = this.power(s), dir = s.pull ? s.pull.dir : f;
+    // wooden fork: handle behind the pouch, two prongs left and right
+    const base = { x: o.x - f.x * 34, y: o.y - f.y * 34 }, fork = { x: o.x - f.x * 6, y: o.y - f.y * 6 };
+    const L = { x: o.x + side.x * 26 + f.x * 10, y: o.y + side.y * 26 + f.y * 10 }, R = { x: o.x - side.x * 26 + f.x * 10, y: o.y - side.y * 26 + f.y * 10 };
+    if (s.pull && s.pull.d > 4) {                                     // aim line in front of the slingshot
+      const pts = this.aimPath(o, dir, pw);
+      g.save(); g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 3; g.setLineDash([2, 9]); g.lineCap = "round";
+      g.beginPath(); g.moveTo(pts[0].x, pts[0].y); for (const q of pts) g.lineTo(q.x, q.y); g.stroke(); g.restore();
+    }
+    g.save(); g.lineCap = "round";
+    g.strokeStyle = "#6B4A2B"; g.lineWidth = 9;
+    g.beginPath(); g.moveTo(base.x, base.y); g.lineTo(fork.x, fork.y); g.lineTo(L.x, L.y); g.moveTo(fork.x, fork.y); g.lineTo(R.x, R.y); g.stroke();
+    g.strokeStyle = "#8A6239"; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(base.x, base.y); g.lineTo(fork.x, fork.y); g.lineTo(L.x, L.y); g.moveTo(fork.x, fork.y); g.lineTo(R.x, R.y); g.stroke();
+    // rubber bands to the pouch (pulled back opposite to the aim)
+    const k = s.kick * 10, pull = s.pull ? s.pull.d : -k, px = o.x + f.x * 10 - dir.x * pull, py = o.y + f.y * 10 - dir.y * pull;
+    g.strokeStyle = p.color; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(L.x, L.y); g.lineTo(px, py); g.lineTo(R.x, R.y); g.stroke();
+    if (s.ammo > 0 && s.reload <= 0) this.drawStone(g, px, py, p.color);
+    g.restore();
+    // stones left
+    for (let i = 0; i < SLING.AMMO; i++) {
+      const ax = base.x + side.x * (i - 1) * 16 - f.x * 18, ay = base.y + side.y * (i - 1) * 16 - f.y * 18;
+      g.beginPath(); g.arc(ax, ay, 5, 0, TAU); g.fillStyle = i < s.ammo ? "#8E8378" : "rgba(0,0,0,.15)"; g.fill();
+    }
+    if (p.bot) drawText(g, p.name, clamp(o.x, 70, E.W - 70), o.y - 52, { size: 13, weight: 600, color: "#FFFFFF" });
+  },
+  endRound() { for (const s of this.slings) { s.pull = null; s.ai = null; } },
+
+  /* ---------- built-in self-test: WordParty.GAMES.sling.selfTest() ---------- */
+  selfTest() {
+    const out = [], ok = (name, pass, detail) => out.push({ name, pass: !!pass, detail });
+    ok("Stone is much faster than the golf ball", this.speed(1) === SLING.STONE_SPEED_MAX && this.speed(0) >= GOLF.GOLF_MAX_SPEED, `${this.speed(0)}–${this.speed(1)} px/s vs golf ${GOLF.GOLF_MAX_SPEED}`);
+    let maxWalls = 0, allGone = true;
+    for (let a = 0; a < 16; a++) {
+      const st = { x: this.E.W / 2, y: this.E.H / 2, vx: Math.cos(a * 0.39 + 0.1) * 1800, vy: Math.sin(a * 0.39 + 0.1) * 1800, walls: 0, dist: 0, t: 0 };
+      let r = null, n = 0; while (r !== "gone" && n++ < 2000) { r = this.stepStone(st, 1 / 240); if (r !== "gone") maxWalls = Math.max(maxWalls, st.walls); }
+      if (r !== "gone") allGone = false;
+    }
+    ok(`At most ${SLING.MAX_RICOCHETS} wall bounces`, maxWalls <= SLING.MAX_RICOCHETS && allGone, `max ${maxWalls} bounces, every stone ends`);
+    const st = { x: this.E.W / 2, y: this.E.H / 2, vx: 0, vy: -1000, walls: 0, dist: 0, t: 0 }; this.stepStone(st, 0.1);
+    ok("Stone flies straight with no slowdown", Math.abs(st.vy + 1000) < 1e-9 && st.vx === 0, "1000 px/s stays 1000 px/s");
+    return out;
+  },
+};
+
 /* ============================== 8. MINI GAME: QUIZ ("Kahoot") ============================== */
 /* Four colour buttons per player; one answer per player per round; speed bonus by order. */
 const Kahoot = {
@@ -1549,7 +1815,7 @@ const Cars = {
   endRound() { for (const c of this.cars) { c.stick.x = c.stick.y = 0; } },
 };
 
-const GAMES = { golf: Golf, kahoot: Kahoot, cars: Cars };
+const GAMES = { golf: Golf, sling: Sling, kahoot: Kahoot, cars: Cars };
 
 /* ============================== 10. ONLINE PLAY & BOTS ============================== */
 /* Phones connect through Supabase Realtime (the same Supabase project as the EEasy app).
@@ -1779,7 +2045,7 @@ const Online = {
     this.isHostRoom = false;
   },
 };
-function gameName(id) { return ({ golf: "Golf", kahoot: "Quiz", cars: "Car Rumble" })[id]; }
+function gameName(id) { return ({ golf: "Golf", sling: "Slingshot", kahoot: "Quiz", cars: "Car Rumble" })[id]; }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
 
 /* Bots: computer players that the host runs. They answer after a few seconds and are right most of the time. */

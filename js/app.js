@@ -546,7 +546,8 @@
 
   function renderParty() {
     const games = [
-      ['Golf', 'Aim with a slingshot and hit the bubble with the right English word.'],
+      ['Golf', 'Aim, charge and hit a heavy golf ball into the bubble with the right English word. Lob it over other bubbles.'],
+      ['Slingshot', 'Pull back and fire a fast stone at the right word. It bounces off up to 2 walls, and you only have 3 stones.'],
       ['Quiz', 'Tap the right answer in your corner. The fastest correct answer gets the most points.'],
       ['Car Rumble', 'Steer your car with the joystick and crash into the wall with the right word.']
     ];
