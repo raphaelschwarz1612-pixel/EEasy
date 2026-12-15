@@ -7,6 +7,7 @@ It works on any phone, tablet or laptop in the browser. No app store needed.
 - **Flashcards**: tap to flip, then choose "I know it" or "Still learning"
 - **Quiz**: 10 short questions (meanings, gap sentences, German → English)
 - **Word list**: search all 140 words in English or German
+- **Party game** (`game/index.html`): Word Party, a 1–4 player game on one screen (Golf, Quiz, Car Rumble) that works offline
 - **Accounts**: everyone signs up with their own email and password, and their progress is saved online
 
 Topics: Travel, School & Uni, Work & Jobs, Tech & Social Media, Health & Sport, Environment, Everyday Life & Feelings (20 words each).
@@ -21,6 +22,7 @@ Topics: Travel, School & Uni, Work & Jobs, Tech & Social Media, Health & Sport, 
 | `js/app.js` | Flashcards, quiz, word list and overview |
 | `js/store.js` | Accounts and saving progress |
 | `js/config.js` | Your Supabase keys go here |
+| `game/index.html` | Word Party party game (one self-contained file) |
 | `supabase/setup.sql` | Creates the database table (run once) |
 
 Until you add Supabase keys, the app runs in **demo mode**: it works, but progress is only saved on that one device and there are no accounts.

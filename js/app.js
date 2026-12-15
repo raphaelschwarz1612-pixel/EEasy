@@ -7,7 +7,8 @@
     { id: 'overview', label: '📊 Overview' },
     { id: 'cards', label: '🃏 Flashcards' },
     { id: 'quiz', label: '✅ Quiz' },
-    { id: 'words', label: '📖 Word list' }
+    { id: 'words', label: '📖 Word list' },
+    { id: 'party', label: '🎉 Party game' }
   ];
 
   const state = {
@@ -510,9 +511,30 @@
     if (state.tab === 'overview') html += renderOverview();
     else if (state.tab === 'cards') html += renderCards();
     else if (state.tab === 'quiz') html += renderQuiz();
+    else if (state.tab === 'party') html += renderParty();
     else html += renderWords();
 
     main.innerHTML = html;
+  }
+
+  // ---------- party game ----------
+  // Word Party lives in game/index.html (its own full-screen page, works offline).
+
+  function renderParty() {
+    const games = [
+      ['⛳', 'Golf', 'Aim with a slingshot and hit the bubble with the right English word.'],
+      ['◆', 'Quiz', 'Tap the right answer in your corner. The fastest correct answer gets the most points.'],
+      ['🏎️', 'Car Rumble', 'Steer your car with the joystick and crash into the wall with the right word.']
+    ];
+    return '<div class="stack">' +
+      '<div class="card"><h2 style="font-size:20px;margin-bottom:6px">🎉 Word Party</h2>' +
+      '<p class="muted" style="margin-bottom:16px">A party game for 1–4 players on one screen (tablet, touch table or laptop). ' +
+      'Everyone sits at a corner, hears a German word and races to find the English one. 10 rounds per game.</p>' +
+      '<a href="game/" style="display:block;text-align:center;text-decoration:none;background:var(--primary);color:var(--on-primary);border-radius:8px;font-size:18px;font-weight:600;padding:16px">▶ Start Word Party</a>' +
+      '<p class="muted" style="margin-top:10px;font-size:13px">Tip: hold the device sideways (landscape) and use the fullscreen button in the game.</p></div>' +
+      '<div class="two-col">' + games.map(function (g) {
+        return '<div class="card"><div style="font-size:32px">' + g[0] + '</div><h3 style="font-size:16px;margin:6px 0 4px">' + esc(g[1]) + '</h3><p class="muted" style="font-size:14px">' + esc(g[2]) + '</p></div>';
+      }).join('') + '</div></div>';
   }
 
   // ---------- events ----------

@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Word Party · EEasy</title>
+<meta name="theme-color" content="#0066ff">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
+<style>
+/* ==========================================================================
+   UI STYLES  (Apple Human Interface inspired: system font, neutral greys,
+   one accent colour, soft materials, rounded corners, generous spacing)
+   ========================================================================== */
+:root{
+  --red:#FF3B30; --blue:#007AFF; --yellow:#FFCC00; --green:#34C759;
+  /* EEasy app colours (same as css/style.css of the app) */
+  --bg:#f8fafc; --card:#ffffff; --label:#1e293b; --label2:#64748b;
+  --sep:#e2e8f0; --fill:#f1f5f9; --accent:#0066ff; --accent-dark:#0052cc; --accent2:#10b981;
+  --shadow:0 10px 30px rgba(15,23,42,.10),0 0 0 1px #e2e8f0;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue","Segoe UI",Roboto,system-ui,sans-serif;
+}
+body.dark{
+  --bg:#0b1220; --card:#111a2e; --label:#e2e8f0; --label2:#94a3b8;
+  --sep:#23314d; --fill:#17223a; --accent:#3b82f6; --accent-dark:#2563eb;
+  --shadow:0 10px 30px rgba(0,0,0,.5),0 0 0 1px #23314d;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--label);font-family:var(--font);
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;overscroll-behavior:none;-webkit-font-smoothing:antialiased}
+canvas{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none}
+#fx{pointer-events:none;z-index:40}
+
+/* ---------- full-screen sheets (menu, players, pause, scoreboard) ---------- */
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:30;padding:20px}
+.screen.show{display:flex}
+.screen.dim{background:rgba(0,0,0,.18)}
+.sheet{background:var(--card);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);
+  border-radius:16px;box-shadow:var(--shadow);padding:28px 32px;width:100%;max-width:860px;max-height:100%;overflow:auto;
+  animation:sheetIn .35s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes sheetIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.brand{margin:-28px -32px 20px;padding:20px 32px;border-radius:16px 16px 0 0;color:#fff;
+  background:linear-gradient(135deg,var(--accent) 0%,var(--accent2,#10b981) 100%);display:flex;align-items:center;gap:12px}
+.brand h1{color:#fff}.brand .sub{color:rgba(255,255,255,.9)}
+.brand .icon-btn{background:rgba(255,255,255,.2);color:#fff}
+.brand a.icon-btn{text-decoration:none;font-size:24px}
+.title-row{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+h1{font-size:40px;font-weight:700;letter-spacing:-.025em;margin:0;line-height:1.05}
+.sub{font-size:20px;color:var(--label2);margin:4px 0 0}
+.label{font-size:20px;font-weight:600;color:var(--label2);margin:18px 0 10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.choice{min-height:64px;border:0;border-radius:12px;background:var(--fill);color:var(--label);
+  font:600 24px var(--font);padding:14px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:4px;transition:transform .15s ease,box-shadow .2s ease,background .2s ease}
+.choice .ico{font-size:36px;line-height:1}
+.choice .desc{font:400 16px var(--font);color:var(--label2)}
+.choice.sel{background:var(--card);box-shadow:inset 0 0 0 3px var(--accent),0 6px 18px rgba(0,0,0,.08)}
+.choice:active,.btn:active,.icon-btn:active{transform:scale(.96)}
+.seg{display:flex;background:var(--fill);border-radius:16px;padding:4px;gap:4px}
+.seg button{flex:1;min-height:64px;border:0;border-radius:12px;background:transparent;color:var(--label);font:600 22px var(--font);cursor:pointer;transition:background .2s}
+.seg button.sel{background:var(--card);box-shadow:0 3px 10px rgba(0,0,0,.12)}
+.btn{min-height:64px;min-width:64px;border:0;border-radius:12px;font:600 22px var(--font);padding:0 30px;cursor:pointer;
+  background:var(--fill);color:var(--label);transition:transform .15s ease}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-dark);box-shadow:0 4px 12px rgba(0,102,255,.3)}
+.choice{border:1px solid var(--sep)!important}
+.btn.wide{width:100%}
+.icon-btn{width:64px;height:64px;border:0;border-radius:50%;background:var(--fill);color:var(--label);font-size:26px;cursor:pointer;
+  display:grid;place-items:center;flex:none;transition:transform .15s ease}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:22px}
+.spacer{flex:1}
+.players-btn{min-height:140px;font-size:44px;font-weight:700}
+.players-btn .syms{font-size:22px;letter-spacing:4px}
+.note{font-size:18px;color:var(--label2);margin-top:14px;text-align:center}
+
+/* ---------- countdown ---------- */
+#countdown{z-index:35;pointer-events:none}
+#cdNum{font:800 180px var(--font);color:var(--label);text-shadow:0 8px 30px rgba(0,0,0,.15)}
+#cdNum.go{animation:cd .9s ease-out}
+@keyframes cd{0%{transform:scale(1.6);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.85);opacity:0}}
+
+/* ---------- player corner HUD (rotated towards each player) ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
+#hud.show{display:block}
+.corner{position:absolute;transform-origin:center center}
+.bar{position:absolute;left:10px;right:10px;bottom:10px;height:64px;border-radius:20px;background:var(--card);
+  box-shadow:0 6px 20px rgba(0,0,0,.10),0 0 0 .5px var(--sep);display:flex;align-items:center;gap:10px;padding:0 4px 0 10px}
+.badge{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:700;flex:none}
+.who{flex:1;min-width:0;line-height:1.05}
+.who .nm{font-size:15px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .sc{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.bar .icon-btn{pointer-events:auto;width:56px;height:56px;font-size:22px;background:transparent}
+.pop{position:absolute;left:50%;bottom:84px;font:800 36px var(--font);white-space:nowrap;transform:translateX(-50%);
+  animation:pop 1.1s ease-out forwards;text-shadow:0 2px 10px rgba(0,0,0,.15)}
+.pop.plus{color:var(--green)} .pop.minus{color:var(--red)}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.1)}
+  35%{transform:translate(-50%,-6px) scale(1)}100%{opacity:0;transform:translate(-50%,-60px) scale(1)}}
+body.cartoon .bar{box-shadow:0 0 0 3px #1C1C1E}
+body.cartoon .pop{animation-timing-function:cubic-bezier(.3,1.8,.5,1)}
+
+/* ---------- toast ---------- */
+#toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:50;background:var(--card);color:var(--label);
+  border-radius:18px;padding:16px 24px;font-size:20px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .3s;max-width:80vw;text-align:center}
+#toast.show{opacity:1}
+
+/* ---------- scoreboard ---------- */
+.banner{font-size:36px;font-weight:700;letter-spacing:-.02em;text-align:center;margin:4px 0 6px}
+.banner-sub{font-size:20px;color:var(--label2);text-align:center;margin-bottom:16px}
+.rank{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:12px;background:var(--fill);margin-bottom:10px}
+.rank.win{background:var(--card);box-shadow:inset 0 0 0 2px var(--accent)}
+.rank .pos{width:36px;font-size:24px;font-weight:700;color:var(--label2);text-align:center}
+.rank .nm{flex:1;font-size:24px;font-weight:600}
+.rank .pts{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body class="cartoon">
+
+<!-- Game canvas (arena, objects, player control zones) -->
+<canvas id="game"></canvas>
+<!-- Per-player HUD bars (HTML, rotated per corner) -->
+<div id="hud"></div>
+<!-- Confetti layer -->
+<canvas id="fx"></canvas>
+
+<!-- ===================== START MENU ===================== -->
+<div class="screen show" id="menu">
+  <div class="sheet">
+    <div class="brand">
+      <a class="icon-btn" href="../#party" aria-label="Back to EEasy">←</a>
+      <div>
+        <h1>📚 Word Party</h1>
+        <p class="sub">EEasy party game · Learn English words together · 1–4 players</p>
+      </div>
+      <div class="spacer"></div>
+      <button class="icon-btn" data-act="mute" aria-label="Sound on/off">🔊</button>
+      <button class="icon-btn" data-act="fullscreen" aria-label="Fullscreen">⛶</button>
+    </div>
+    <div class="label">Mini game</div>
+    <div class="grid3" id="gamePick">
+      <button class="choice sel" data-game="golf"><span class="ico">⛳</span>Golf<span class="desc">Shoot the right bubble</span></button>
+      <button class="choice" data-game="kahoot"><span class="ico">◆</span>Quiz<span class="desc">Fastest right answer wins</span></button>
+      <button class="choice" data-game="cars"><span class="ico">🏎️</span>Car Rumble<span class="desc">Crash into the right wall</span></button>
+    </div>
+    <div class="label">Style</div>
+    <div class="seg" id="themePick">
+      <button class="sel" data-theme="cartoon">Cartoon</button>
+      <button data-theme="realistic">Realistic</button>
+      <button data-theme="neon">Neon</button>
+    </div>
+    <div class="row"><button class="btn primary wide" data-act="toPlayers">Continue</button></div>
+  </div>
+</div>
+
+<!-- ===================== PLAYER SELECTION ===================== -->
+<div class="screen" id="players">
+  <div class="sheet">
+    <div class="title-row">
+      <div><h1>How many players?</h1><p class="sub" id="playersSub">Everyone sits at a corner of the screen.</p></div>
+    </div>
+    <div class="grid4" id="playerPick"></div>
+    <div class="note" id="soloNote"></div>
+    <div class="row"><button class="btn" data-act="toMenu">Back</button></div>
+  </div>
+</div>
+
+<!-- ===================== COUNTDOWN ===================== -->
+<div class="screen" id="countdown"><div id="cdNum">3</div></div>
+
+<!-- ===================== PAUSE ===================== -->
+<div class="screen dim" id="pause">
+  <div class="sheet" style="max-width:480px">
+    <h1 style="text-align:center;margin-bottom:20px">Paused</h1>
+    <button class="btn primary wide" data-act="resume">Resume</button>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" style="flex:1" data-act="mute"><span class="muteLabel">Sound on</span></button>
+      <button class="btn" style="flex:1" data-act="fullscreen">Fullscreen</button>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn wide" data-act="toMenu">Back to menu</button></div>
+    <div class="row" style="margin-top:12px"><a class="btn wide" href="../#party" style="display:grid;place-items:center;text-decoration:none">Back to EEasy</a></div>
+  </div>
+</div>
+
+<!-- ===================== SCOREBOARD ===================== -->
+<div class="screen" id="scoreboard">
+  <div class="sheet" style="max-width:620px">
+    <div class="banner" id="winBanner"></div>
+    <div class="banner-sub" id="winSub"></div>
+    <div id="rankList"></div>
+    <div class="row">
+      <button class="btn" style="flex:1" data-act="toMenu">Back to menu</button>
+      <button class="btn primary" style="flex:1" data-act="again">Play again</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ==========================================================================
+   WORD PARTY – local multiplayer vocabulary party game (German → English)
+   --------------------------------------------------------------------------
+   1. CONFIG & WORD LIST        6. ENGINE (state machine, rounds, scoring)
+   2. HELPERS                   7. MINI GAME: Golf
+   3. SOUND (WebAudio)          8. MINI GAME: Quiz ("Kahoot")
+   4. SPEECH (speechSynthesis)  9. MINI GAME: Car Rumble
+   5. THEMES (Cartoon/Realistic/Neon)  10. UI wiring & boot
+   Every mini game implements the same interface:
+     init(E) · startRound(E, round) · update(dt) · render(ctx) · onInput(ev) · endRound()
+   (+ optional layout() after a window resize)
+   ========================================================================== */
+
+/* ============================== 1. CONFIG ============================== */
+const CONFIG = {
+  ROUNDS: 10,          // rounds per game
+  ROUND_TIME: 15,      // seconds per round
+  REVEAL_TIME: 2.6,    // seconds the correct answer is shown after a round
+  MAX_DPR: 2,          // cap device pixel ratio for performance
+  KAHOOT_POINTS: [1000, 700, 400, 200],
+  KAHOOT_WRONG: -300,
+  GOLF_RIGHT: 100, GOLF_WRONG: -50,
+  CAR_RIGHT: 1, CAR_WRONG: -1,
+};
+
+/* Word list – add more entries freely: {de: "German", en: "English"} */
+const WORDS = [
+  // animals
+  {de:"Hund", en:"dog"}, {de:"Katze", en:"cat"}, {de:"Pferd", en:"horse"}, {de:"Vogel", en:"bird"},
+  {de:"Kuh", en:"cow"}, {de:"Maus", en:"mouse"}, {de:"Schaf", en:"sheep"}, {de:"Eichhörnchen", en:"squirrel"},
+  // food
+  {de:"Apfel", en:"apple"}, {de:"Brot", en:"bread"}, {de:"Käse", en:"cheese"}, {de:"Milch", en:"milk"},
+  {de:"Erdbeere", en:"strawberry"}, {de:"Kartoffel", en:"potato"}, {de:"Zwiebel", en:"onion"}, {de:"Ei", en:"egg"},
+  // school
+  {de:"Schule", en:"school"}, {de:"Heft", en:"notebook"}, {de:"Lehrer", en:"teacher"}, {de:"Bleistift", en:"pencil"},
+  {de:"Hausaufgabe", en:"homework"}, {de:"Wörterbuch", en:"dictionary"}, {de:"Prüfung", en:"exam"},
+  // house
+  {de:"Küche", en:"kitchen"}, {de:"Fenster", en:"window"}, {de:"Tür", en:"door"}, {de:"Stuhl", en:"chair"},
+  {de:"Treppe", en:"stairs"}, {de:"Dach", en:"roof"}, {de:"Schrank", en:"cupboard"},
+  // verbs
+  {de:"laufen", en:"to run"}, {de:"schwimmen", en:"to swim"}, {de:"lesen", en:"to read"}, {de:"schreiben", en:"to write"},
+  {de:"kaufen", en:"to buy"}, {de:"vergessen", en:"to forget"}, {de:"lachen", en:"to laugh"}, {de:"versprechen", en:"to promise"},
+  // adjectives
+  {de:"groß", en:"big"}, {de:"klein", en:"small"}, {de:"schnell", en:"fast"}, {de:"langsam", en:"slow"},
+  {de:"glücklich", en:"happy"}, {de:"müde", en:"tired"}, {de:"gefährlich", en:"dangerous"}, {de:"leise", en:"quiet"},
+  {de:"schwierig", en:"difficult"}, {de:"zuverlässig", en:"reliable"},
+];
+
+/* Players: colour + unique symbol (accessible for colour-blind players) */
+const PLAYER_DEFS = [
+  {name:"Player 1", color:"#FF3B30", symbol:"▲"},
+  {name:"Player 2", color:"#007AFF", symbol:"●"},
+  {name:"Player 3", color:"#FFCC00", symbol:"■"},
+  {name:"Player 4", color:"#34C759", symbol:"★"},
+];
+/* Corner order: bottom-left, top-right, bottom-right, top-left */
+const SLOT_ORDER = ["BL", "TR", "BR", "TL"];
+/* Quiz answer colours (same mapping for buttons and centre bubbles) */
+const ANSWER_COLORS = ["#FF3B30", "#007AFF", "#FFCC00", "#34C759"];
+const ANSWER_SHAPES = ["▲", "◆", "●", "■"];
+
+const FONT = getComputedStyle(document.documentElement).getPropertyValue("--font") || "system-ui,sans-serif";
+const TAU = Math.PI * 2;
+
+/* ============================== 2. HELPERS ============================== */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const norm = s => s.trim().toLowerCase().replace(/^to\s+/, "");
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+function hexToRgb(h) { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join(""); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function alpha(hex, a) { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; }
+/* Readable text colour on top of a fill colour */
+function textOn(hex) { const [r, g, b] = hexToRgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) > 170 ? "#1C1C1E" : "#FFFFFF"; }
+function roundRectPath(ctx, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+/* Set the largest font (≤ size) so that text fits into maxW */
+function fitFont(ctx, text, maxW, size, weight = 700, min = 16) {
+  let s = size; ctx.font = `${weight} ${s}px ${FONT}`;
+  while (s > min && ctx.measureText(text).width > maxW) { s -= 2; ctx.font = `${weight} ${s}px ${FONT}`; }
+  return s;
+}
+/* Draw (optionally rotated) centred text */
+function drawText(ctx, str, x, y, { size = 24, weight = 700, color = "#1C1C1E", rot = 0, maxW = 0, min = 16 } = {}) {
+  ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot);
+  if (maxW) fitFont(ctx, str, maxW, size, weight, min); else ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(str, 0, 0); ctx.restore();
+}
+/* Text readable from both long sides: one normal copy, one copy rotated 180° */
+function dualText(ctx, str, x, y, r, color) {
+  const size = Math.round(clamp(r * 0.42, 18, 32));
+  drawText(ctx, str, x, y + r * 0.3, { size, color, maxW: r * 1.65, min: 14 });
+  drawText(ctx, str, x, y - r * 0.3, { size, color, maxW: r * 1.65, min: 14, rot: Math.PI });
+}
+/* Circle-vs-rectangle push-out. Returns collision normal or null. */
+function circleRect(o, r, rect) {
+  const cx = clamp(o.x, rect.x, rect.x + rect.w), cy = clamp(o.y, rect.y, rect.y + rect.h);
+  let dx = o.x - cx, dy = o.y - cy; const d2 = dx * dx + dy * dy;
+  if (d2 >= r * r) return null;
+  let d = Math.sqrt(d2);
+  if (d < 0.001) { dx = o.x - (rect.x + rect.w / 2); dy = o.y - (rect.y + rect.h / 2); d = Math.hypot(dx, dy) || 1; }
+  const nx = dx / d, ny = dy / d; const push = r - Math.sqrt(d2);
+  o.x += nx * push; o.y += ny * push; return { nx, ny };
+}
+/* Reflect velocity along normal with restitution */
+function reflect(o, nx, ny, rest) { const vn = o.vx * nx + o.vy * ny; if (vn < 0) { o.vx -= (1 + rest) * vn * nx; o.vy -= (1 + rest) * vn * ny; } }
+/* Elastic collision between two equal-mass circles */
+function collideCircles(a, b, ra, rb, rest = 0.9) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = ra + rb;
+  if (d >= min || d === 0) return 0;
+  const nx = dx / d, ny = dy / d, overlap = (min - d) / 2;
+  a.x -= nx * overlap; a.y -= ny * overlap; b.x += nx * overlap; b.y += ny * overlap;
+  const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+  if (rv > 0) return 0;
+  const j = -(1 + rest) * rv / 2;
+  a.vx -= j * nx; a.vy -= j * ny; b.vx += j * nx; b.vy += j * ny;
+  return Math.abs(rv);
+}
+let toastTimer = 0;
+function toast(msg, ms = 3200) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), ms); }
+
+/* ============================== 3. SOUND ============================== */
+/* All sounds are synthesised with WebAudio – no audio files. */
+const Sound = {
+  ctx: null, muted: localStorage.getItem("wp_muted") === "1", lastBump: 0,
+  ensure() {
+    if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) try { this.ctx = new AC(); } catch (e) {} }
+    if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+  },
+  tone(freq, dur, type = "sine", vol = 0.18, when = 0, slideTo = 0) {
+    if (this.muted || !this.ctx) return;
+    const t = this.ctx.currentTime + when, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + dur + 0.03);
+  },
+  noise(dur, vol = 0.2, freq = 1200) {
+    if (this.muted || !this.ctx) return;
+    const c = this.ctx, len = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = buf; f.type = "bandpass"; f.frequency.value = freq; g.gain.value = vol;
+    src.connect(f).connect(g).connect(c.destination); src.start();
+  },
+  play(name) {
+    if (this.muted) return; this.ensure(); if (!this.ctx) return;
+    switch (name) {
+      case "tap": this.tone(880, 0.06, "sine", 0.12); break;
+      case "tick": this.tone(1200, 0.05, "square", 0.05); break;
+      case "count": this.tone(660, 0.15, "sine", 0.2); break;
+      case "go": this.tone(990, 0.35, "sine", 0.22); this.tone(1320, 0.35, "sine", 0.12, 0.05); break;
+      case "correct": [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.18, "triangle", 0.16, i * 0.07)); break;
+      case "wrong": this.tone(220, 0.3, "sawtooth", 0.09, 0, 140); break;
+      case "pop": this.noise(0.12, 0.35, 2200); this.tone(600, 0.08, "sine", 0.12, 0, 1400); break;
+      case "shoot": this.noise(0.08, 0.3, 900); this.tone(300, 0.1, "triangle", 0.1, 0, 180); break;
+      case "lock": this.tone(520, 0.08, "square", 0.06); break;
+      case "bump": { const n = performance.now(); if (n - this.lastBump < 90) return; this.lastBump = n; this.noise(0.1, 0.35, 300); break; }
+      case "reveal": this.tone(784, 0.2, "sine", 0.12); this.tone(1175, 0.3, "sine", 0.1, 0.1); break;
+      case "win": [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.3, "triangle", 0.16, i * 0.11)); break;
+    }
+  },
+};
+
+/* ============================== 4. SPEECH ============================== */
+/* Speaks the German word (de-DE) and, at reveal time, the English word. */
+const Speech = {
+  ok: "speechSynthesis" in window && "SpeechSynthesisUtterance" in window,
+  de: null, en: null, warned: false,
+  load() {
+    if (!this.ok) return;
+    const v = speechSynthesis.getVoices() || [];
+    this.de = v.find(x => /^de[-_]DE/i.test(x.lang)) || v.find(x => /^de/i.test(x.lang)) || null;
+    this.en = v.find(x => /^en[-_](GB|US)/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)) || null;
+  },
+  init() { if (!this.ok) return; this.load(); speechSynthesis.addEventListener?.("voiceschanged", () => this.load()); },
+  speak(text, lang, voice) {
+    if (!this.ok || Sound.muted) return;
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = lang; if (voice) u.voice = voice; u.rate = 0.92; speechSynthesis.speak(u); } catch (e) {}
+  },
+  german(text) {
+    this.load();
+    if (!this.ok || !this.de) {
+      if (!this.warned) { this.warned = true; toast("No German voice on this device – just read the word 🙂"); }
+      return;
+    }
+    this.speak(text, "de-DE", this.de);
+  },
+  english(text) { this.load(); if (this.ok) this.speak(text, "en-US", this.en); },
+  stop() { if (this.ok) try { speechSynthesis.cancel(); } catch (e) {} },
+};
+
+/* ============================== 5. THEMES ============================== */
+/* A theme decides how shapes are painted and draws a cached background.
+   paint(ctx, fill, opt) is called with a path already built on ctx. */
+const THEMES = {
+  cartoon: {
+    dark: false, text: "#1C1C1E", plate: "#FFFFFF", neutral: "#FFFFFF", muted: "#D1D1D6",
+    zone: "rgba(255,255,255,.75)", wobble: true,
+    paint(ctx, fill, opt = {}) {
+      ctx.fillStyle = fill; ctx.fill();
+      ctx.lineJoin = "round"; ctx.lineWidth = opt.lw ?? 4; ctx.strokeStyle = opt.stroke ?? "#1C1C1E"; ctx.stroke();
+    },
+    onFill: hex => textOn(hex),
+    background(g, W, H, game) {
+      const base = { golf: "#E4F3E1", kahoot: "#F2F2F7", cars: "#E9E9EE" }[game] || "#F2F2F7";
+      g.fillStyle = base; g.fillRect(0, 0, W, H);
+      g.fillStyle = "rgba(0,0,0,.035)";                     // soft polka dots
+      for (let y = 20; y < H; y += 56) for (let x = ((y / 56) % 2) * 28 + 20; x < W; x += 56) { g.beginPath(); g.arc(x, y, 6, 0, TAU); g.fill(); }
+      if (game === "cars") { g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 6; g.setLineDash([26, 22]); g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke(); g.setLineDash([]); }
+    },
+  },
+  realistic: {
+    dark: false, text: "#1C1C1E", plate: "rgba(255,255,255,.9)", neutral: "#F7F7F5", muted: "#BDBDBD",
+    zone: "rgba(255,255,255,.55)", wobble: false,
+    paint(ctx, fill, opt = {}) {
+      ctx.save(); ctx.shadowColor = "rgba(0,0,0,.30)"; ctx.shadowBlur = 12; ctx.shadowOffsetY = 5; ctx.fillStyle = fill; ctx.fill(); ctx.restore();
+      if (opt.bb) { const b = opt.bb, gr = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
+        gr.addColorStop(0, "rgba(255,255,255,.38)"); gr.addColorStop(.55, "rgba(255,255,255,0)"); gr.addColorStop(1, "rgba(0,0,0,.12)"); ctx.fillStyle = gr; ctx.fill(); }
+      ctx.lineWidth = 1; ctx.strokeStyle = opt.stroke ? alpha("#000000", .25) : "rgba(0,0,0,.18)"; ctx.stroke();
+    },
+    onFill: hex => textOn(hex),
+    background(g, W, H, game) {
+      if (game === "golf") {                                 // procedural grass with mowing stripes
+        g.fillStyle = "#5E8D47"; g.fillRect(0, 0, W, H);
+        for (let x = 0; x < W; x += 90) { g.fillStyle = (x / 90) % 2 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.04)"; g.fillRect(x, 0, 90, H); }
+        const shades = ["#4F7B3A", "#6A9A50", "#577F41", "#78A85C", "#44702F"];
+        g.lineWidth = 1.2;
+        for (const s of shades) { g.strokeStyle = s; g.beginPath();
+          for (let i = 0; i < W * H / 260; i++) { const x = Math.random() * W, y = Math.random() * H, l = 3 + Math.random() * 5; g.moveTo(x, y); g.lineTo(x + rand(-2, 2), y - l); }
+          g.stroke(); }
+      } else if (game === "kahoot") {                        // wooden planks
+        const ph = 88;
+        for (let y = 0, i = 0; y < H; y += ph, i++) {
+          g.fillStyle = ["#B88B5E", "#C29466", "#AE8156"][i % 3]; g.fillRect(0, y, W, ph);
+          g.strokeStyle = "rgba(70,40,15,.18)"; g.lineWidth = 1.2;
+          for (let k = 0; k < 9; k++) { const yy = y + 8 + k * (ph - 16) / 8, amp = rand(1, 4), fr = rand(0.004, 0.012), ph0 = rand(0, 6);
+            g.beginPath(); for (let x = 0; x <= W; x += 16) g.lineTo(x, yy + Math.sin(x * fr + ph0) * amp); g.stroke(); }
+          g.fillStyle = "rgba(50,25,5,.35)"; g.fillRect(0, y + ph - 2, W, 2);
+        }
+      } else {                                               // asphalt with noise tile + lane marks
+        g.fillStyle = "#47484B"; g.fillRect(0, 0, W, H);
+        const t = document.createElement("canvas"); t.width = t.height = 128; const tg = t.getContext("2d"), id = tg.createImageData(128, 128);
+        for (let i = 0; i < id.data.length; i += 4) { const v = 55 + Math.random() * 40; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 120; }
+        tg.putImageData(id, 0, 0); g.fillStyle = g.createPattern(t, "repeat"); g.fillRect(0, 0, W, H);
+        g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 5; g.setLineDash([30, 26]);
+        g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke(); g.setLineDash([]);
+      }
+      const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .75);
+      v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.28)"); g.fillStyle = v; g.fillRect(0, 0, W, H);
+    },
+  },
+  neon: {
+    dark: true, text: "#F5F5F7", plate: "rgba(18,18,28,.85)", neutral: "#E5E5EA", muted: "#48484A",
+    zone: "rgba(255,255,255,.04)", wobble: false,
+    paint(ctx, fill, opt = {}) {
+      ctx.fillStyle = alpha(fill, .16); ctx.fill();
+      ctx.save(); ctx.shadowColor = fill; ctx.shadowBlur = opt.glow ?? 16; ctx.lineWidth = opt.lw ? Math.min(opt.lw, 3) : 3;
+      ctx.strokeStyle = fill; ctx.stroke(); ctx.restore();
+    },
+    onFill: () => "#FFFFFF",
+    background(g, W, H, game) {
+      g.fillStyle = "#05050A"; g.fillRect(0, 0, W, H);
+      const step = 48; g.strokeStyle = "rgba(10,132,255,.16)"; g.lineWidth = 1; g.beginPath();
+      for (let x = (W / 2) % step; x < W; x += step) { g.moveTo(x, 0); g.lineTo(x, H); }
+      for (let y = (H / 2) % step; y < H; y += step) { g.moveTo(0, y); g.lineTo(W, y); }
+      g.stroke();
+      const c = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * .6);
+      c.addColorStop(0, "rgba(10,132,255,.14)"); c.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = c; g.fillRect(0, 0, W, H);
+    },
+  },
+};
+/* Shape helpers that delegate painting to the active theme */
+function shapeCircle(ctx, x, y, r, fill, opt = {}) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); E.theme.paint(ctx, fill, { ...opt, bb: { x: x - r, y: y - r, w: 2 * r, h: 2 * r } }); }
+function shapeRound(ctx, x, y, w, h, r, fill, opt = {}) { roundRectPath(ctx, x, y, w, h, r); E.theme.paint(ctx, fill, { ...opt, bb: { x, y, w, h } }); }
+
+/* ============================== 6. ENGINE ============================== */
+const canvas = $("#game"), ctx = canvas.getContext("2d");
+const fxCanvas = $("#fx"), fx = fxCanvas.getContext("2d");
+const bgCanvas = document.createElement("canvas"), bgCtx = bgCanvas.getContext("2d");
+
+const E = {
+  state: "menu",            // menu | players | countdown | round | reveal | over
+  paused: false,
+  gameId: localStorage.getItem("wp_game") || "golf",
+  themeId: localStorage.getItem("wp_theme") || "cartoon",
+  numPlayers: 2,
+  players: [], W: 0, H: 0, dpr: 1, zw: 300, zh: 220, time: 0,
+  round: null, roundNo: 0, timeLeft: 0, revealLeft: 0, countdown: 0, deck: [], endRequested: false,
+  game: null, confetti: [], lastTick: 0,
+  get theme() { return THEMES[this.themeId]; },
+  canPlay() { return this.state === "round" && !this.paused; },
+
+  /* ----- layout: corner zones that are rotated toward each player ----- */
+  layout() {
+    this.W = innerWidth; this.H = innerHeight; this.dpr = Math.min(CONFIG.MAX_DPR, devicePixelRatio || 1);
+    for (const c of [canvas, fxCanvas]) { c.width = Math.round(this.W * this.dpr); c.height = Math.round(this.H * this.dpr); }
+    this.zw = Math.min(clamp(this.W * 0.3, 280, 420), this.W * 0.42);
+    this.zh = Math.min(clamp(this.H * 0.38, 210, 320), this.H * 0.45);
+    this.players.forEach(p => p.zone = this.makeZone(p.slot));
+    this.buildBackground(); this.buildHud();
+    if (this.game && this.game.layout) this.game.layout();
+  },
+  makeZone(slot) {
+    const { W, H, zw, zh } = this;
+    const pos = { BL: [0, H - zh, 0], BR: [W - zw, H - zh, 0], TR: [W - zw, 0, Math.PI], TL: [0, 0, Math.PI] }[slot];
+    const z = { slot, x: pos[0], y: pos[1], w: zw, h: zh, rot: pos[2], cx: pos[0] + zw / 2, cy: pos[1] + zh / 2 };
+    const c = Math.cos(z.rot), s = Math.sin(z.rot);
+    /* local (player's view: 0,0 = their top-left of the zone) → screen */
+    z.toScreen = (lx, ly) => { const dx = lx - zw / 2, dy = ly - zh / 2; return { x: z.cx + dx * c - dy * s, y: z.cy + dx * s + dy * c }; };
+    /* screen → local */
+    z.toLocal = (x, y) => { const dx = x - z.cx, dy = y - z.cy; return { x: dx * c + dy * s + zw / 2, y: -dx * s + dy * c + zh / 2 }; };
+    z.apply = g => { g.translate(z.cx, z.cy); g.rotate(z.rot); g.translate(-zw / 2, -zh / 2); };
+    z.contains = (x, y) => x >= z.x && x <= z.x + zw && y >= z.y && y <= z.y + zh;
+    z.ctrl = { x: 12, y: 12, w: zw - 24, h: zh - 64 - 10 - 22 };   // control area above the HUD bar
+    return z;
+  },
+  zoneAt(x, y) { for (const p of this.players) if (p.zone.contains(x, y)) return p.idx; return -1; },
+
+  buildBackground() {
+    bgCanvas.width = canvas.width; bgCanvas.height = canvas.height;
+    bgCtx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.theme.background(bgCtx, this.W, this.H, this.gameId);
+  },
+
+  /* ----- HUD (HTML) – one rotated bar per player ----- */
+  buildHud() {
+    const hud = $("#hud"); hud.innerHTML = "";
+    for (const p of this.players) {
+      const z = p.zone, el = document.createElement("div");
+      el.className = "corner";
+      Object.assign(el.style, { width: z.w + "px", height: z.h + "px", left: z.x + "px", top: z.y + "px", transform: `rotate(${z.rot}rad)` });
+      el.innerHTML = `<div class="bar">
+          <div class="badge" style="background:${p.color};color:${textOn(p.color)}">${p.symbol}</div>
+          <div class="who"><div class="nm">${p.name}</div><div class="sc">0</div></div>
+          <button class="icon-btn" data-act="replay" aria-label="Replay word">🔊</button>
+          <button class="icon-btn" data-act="pause" aria-label="Pause">⏸</button></div>`;
+      hud.appendChild(el); p.el = el; p.scoreEl = el.querySelector(".sc");
+      this.updateScore(p);
+    }
+  },
+  updateScore(p) { if (p.scoreEl) p.scoreEl.textContent = p.score; },
+
+  /* ----- scoring with pop-up animation ----- */
+  award(pi, pts) {
+    const p = this.players[pi]; if (!p) return;
+    p.score += pts; this.updateScore(p);
+    const pop = document.createElement("div");
+    pop.className = "pop " + (pts >= 0 ? "plus" : "minus");
+    pop.textContent = (pts >= 0 ? "+" : "−") + Math.abs(pts);
+    p.el.appendChild(pop); pop.addEventListener("animationend", () => pop.remove());
+    Sound.play(pts >= 0 ? "correct" : "wrong");
+  },
+  requestEnd() { this.endRequested = true; },
+
+  /* ----- word selection: no reuse until all words were used ----- */
+  nextWord() { if (!this.deck.length) this.deck = shuffle(WORDS.map((_, i) => i)); return WORDS[this.deck.pop()]; },
+  buildRound() {
+    const w = this.nextWord();
+    const valid = new Set(WORDS.filter(x => norm(x.de) === norm(w.de)).map(x => norm(x.en)));  // all valid translations
+    const seen = new Set([norm(w.en)]), wrong = [];
+    for (const x of shuffle(WORDS)) {
+      const k = norm(x.en); if (valid.has(k) || seen.has(k)) continue;
+      seen.add(k); wrong.push(x.en); if (wrong.length === 3) break;
+    }
+    const options = shuffle([w.en, ...wrong]);
+    return { de: w.de, en: w.en, options, correct: options.indexOf(w.en) };
+  },
+
+  /* ----- game flow ----- */
+  startGame() {
+    Sound.ensure(); Speech.load();
+    this.game = null;                       // set after layout so layout() doesn't touch an uninitialised game
+    this.players = [];
+    for (let i = 0; i < this.numPlayers; i++) this.players.push({ ...PLAYER_DEFS[i], idx: i, slot: SLOT_ORDER[i], score: 0 });
+    this.deck = []; this.roundNo = 0; this.round = null; this.paused = false; this.confetti = [];
+    selectUi();                             // apply theme classes to the HTML chrome
+    this.layout();
+    this.game = GAMES[this.gameId];
+    this.game.init(this);
+    showScreen(null); $("#hud").classList.add("show");
+    this.state = "countdown"; this.countdown = 3.999; this.lastCount = 4;
+  },
+  startRound() {
+    this.roundNo++; this.round = this.buildRound(); this.timeLeft = CONFIG.ROUND_TIME; this.endRequested = false;
+    this.state = "round"; this.lastTick = Math.ceil(this.timeLeft);
+    this.game.startRound(this, this.round);
+    Speech.german(this.round.de);
+  },
+  endRound() {
+    this.state = "reveal"; this.revealLeft = CONFIG.REVEAL_TIME;
+    this.game.endRound(this);
+    Sound.play("reveal"); setTimeout(() => { if (this.state === "reveal") Speech.english(this.round.en); }, 250);
+  },
+  finish() {
+    this.state = "over"; $("#hud").classList.remove("show"); Speech.stop();
+    showScoreboard(); Sound.play("win"); this.spawnConfetti();
+  },
+  pause(on) {
+    if (!["countdown", "round", "reveal"].includes(this.state)) return;
+    this.paused = on; showScreen(on ? "pause" : null);
+    if (on) Speech.stop();
+  },
+  toMenu() {
+    this.state = "menu"; this.paused = false; this.game = null; this.players = []; this.confetti = [];
+    $("#hud").classList.remove("show"); Speech.stop(); fx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    document.body.classList.toggle("dark", this.theme.dark);
+    this.buildBackground(); showScreen("menu");
+  },
+
+  /* ----- per-frame update ----- */
+  step(dt) {
+    this.time += dt;
+    if (this.state === "countdown") {
+      this.countdown -= dt; const n = Math.ceil(this.countdown);
+      if (n !== this.lastCount) {
+        this.lastCount = n;
+        if (n > 0) { showCountdown(String(n)); Sound.play("count"); }
+        else { showCountdown("Go!"); Sound.play("go"); this.startRound(); }
+      }
+    } else if (this.state === "round") {
+      this.timeLeft -= dt;
+      const sec = Math.ceil(this.timeLeft);
+      if (sec !== this.lastTick) { this.lastTick = sec; if (sec <= 5 && sec > 0) Sound.play("tick"); }
+      this.game.update(dt);
+      if (this.endRequested || this.timeLeft <= 0) { this.timeLeft = Math.max(0, this.timeLeft); this.endRound(); }
+    } else if (this.state === "reveal") {
+      this.revealLeft -= dt; this.game.update(dt);
+      if (this.revealLeft <= 0) { if (this.roundNo >= CONFIG.ROUNDS) this.finish(); else this.startRound(); }
+    }
+  },
+
+  /* ----- per-frame render ----- */
+  render() {
+    const g = ctx; g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(bgCanvas, 0, 0);
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (["countdown", "round", "reveal"].includes(this.state) && this.game) {
+      this.drawZones(g);
+      this.drawPlates(g);
+      this.game.render(g);
+    }
+    this.renderConfetti();
+  },
+  /* control-zone panels in each player's corner */
+  drawZones(g) {
+    for (const p of this.players) {
+      const z = p.zone; g.save(); z.apply(g);
+      roundRectPath(g, 6, 6, z.w - 12, z.h - 12, 26);
+      g.fillStyle = this.theme.zone; g.fill();
+      g.lineWidth = this.themeId === "cartoon" ? 3 : 2; g.strokeStyle = alpha(p.color, this.theme.dark ? .8 : .55);
+      if (this.theme.dark) { g.shadowColor = p.color; g.shadowBlur = 12; }
+      g.stroke(); g.restore();
+    }
+  },
+  /* German word + round info, shown at the bottom (normal) and top (rotated 180°) */
+  drawPlates(g) {
+    const { W, H, zw } = this, inset = (this.game.plateInset || 0) + 10;
+    const free = W - 2 * zw - 20, w = clamp(free, 220, 460), h = 112;
+    const spots = free >= 200 ? [[W / 2, H - inset - h / 2, 0], [W / 2, inset + h / 2, Math.PI]] : [[W / 2, H / 2, 0]];
+    const r = this.round, T = this.theme;
+    for (const [x, y, rot] of spots) {
+      g.save(); g.translate(x, y); g.rotate(rot);
+      roundRectPath(g, -w / 2, -h / 2, w, h, 24); g.fillStyle = T.plate; g.fill();
+      if (this.themeId === "cartoon") { g.lineWidth = 3; g.strokeStyle = "#1C1C1E"; g.stroke(); }
+      else if (T.dark) { g.save(); g.shadowColor = "#0A84FF"; g.shadowBlur = 14; g.lineWidth = 2; g.strokeStyle = "rgba(10,132,255,.8)"; g.stroke(); g.restore(); }
+      else { g.lineWidth = 1; g.strokeStyle = "rgba(0,0,0,.12)"; g.stroke(); }
+      const sub = T.dark ? "#98989D" : "#6E6E73";
+      if (!r || this.state === "countdown") {
+        drawText(g, "Get ready", 0, -8, { size: 38, color: T.text });
+        drawText(g, `${this.players.length === 1 ? "Solo" : this.players.length + " players"} · ${CONFIG.ROUNDS} rounds`, 0, 34, { size: 20, weight: 500, color: sub });
+      } else if (this.state === "reveal") {
+        drawText(g, r.de, 0, -24, { size: 26, weight: 600, color: sub, maxW: w - 40 });
+        drawText(g, "= " + r.en, 0, 18, { size: 40, color: "#34C759", maxW: w - 40 });
+      } else {
+        drawText(g, r.de, 0, -14, { size: 44, color: T.text, maxW: w - 40, min: 24 });
+        drawText(g, `Round ${this.roundNo} / ${CONFIG.ROUNDS}`, -w / 2 + 70, 34, { size: 18, weight: 600, color: sub });
+        // timer capsule
+        const bw = w - 170, bx = -w / 2 + 140, frac = clamp(this.timeLeft / CONFIG.ROUND_TIME, 0, 1);
+        roundRectPath(g, bx, 29, bw, 10, 5); g.fillStyle = T.dark ? "rgba(255,255,255,.12)" : "rgba(0,0,0,.08)"; g.fill();
+        roundRectPath(g, bx, 29, Math.max(10, bw * frac), 10, 5); g.fillStyle = this.timeLeft <= 5 ? "#FF3B30" : (T.dark ? "#0A84FF" : "#007AFF"); g.fill();
+      }
+      g.restore();
+    }
+  },
+
+  /* ----- confetti on the scoreboard ----- */
+  spawnConfetti() {
+    const cols = this.players.map(p => p.color).concat(["#FFFFFF"]);
+    for (let i = 0; i < 160; i++) this.confetti.push({ x: rand(0, this.W), y: rand(-this.H * .6, -10), vx: rand(-60, 60), vy: rand(80, 260),
+      r: rand(0, TAU), vr: rand(-6, 6), s: rand(6, 12), c: cols[i % cols.length] });
+  },
+  renderConfetti() {
+    if (!this.confetti.length) return;
+    const g = fx, dt = 1 / 60; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    for (const c of this.confetti) {
+      c.x += c.vx * dt; c.y += c.vy * dt; c.r += c.vr * dt; c.vx += Math.sin(this.time * 3 + c.s) * 4;
+      g.save(); g.translate(c.x, c.y); g.rotate(c.r); g.fillStyle = c.c; g.fillRect(-c.s / 2, -c.s / 4, c.s, c.s / 2); g.restore();
+    }
+    this.confetti = this.confetti.filter(c => c.y < this.H + 20);
+    if (!this.confetti.length) g.clearRect(0, 0, this.W, this.H);
+  },
+};
+
+/* ============================== 7. MINI GAME: GOLF ============================== */
+/* Slingshot: drag back from the ball, release to shoot at the floating word bubbles. */
+const Golf = {
+  id: "golf", unit: "pts", MAX_DRAG: 150, BALL_R: 13,
+  init(E) {
+    this.E = E; this.bubbles = []; this.parts = [];
+    this.balls = E.players.map(p => ({ p: p.idx, x: 0, y: 0, vx: 0, vy: 0, state: "tee", wait: 0, aim: null }));
+    this.layout();
+  },
+  /* tee position in the player's control area (local coordinates → screen) */
+  tee(pi) { const z = this.E.players[pi].zone; return z.toScreen(z.w * 0.42, z.ctrl.y + z.ctrl.h * 0.42); },
+  layout() {
+    for (const b of this.balls) if (b.state === "tee") { const t = this.tee(b.p); b.x = t.x; b.y = t.y; }
+    const { W, H } = this.E; for (const u of this.bubbles) { u.x = clamp(u.x, u.r, W - u.r); u.y = clamp(u.y, u.r, H - u.r); }
+  },
+  resetBall(b) { const t = this.tee(b.p); b.x = t.x; b.y = t.y; b.vx = b.vy = 0; b.state = "tee"; },
+  startRound(E, round) {
+    for (const b of this.balls) if (b.state !== "tee") this.resetBall(b);
+    const { W, H, zw } = E, R = clamp(Math.min(W, H) * 0.095, 46, 78);
+    this.bubbles = [];
+    round.options.forEach((word, i) => {
+      let x, y, tries = 0;
+      do { x = rand(Math.max(R, zw * 0.7), Math.min(W - R, W - zw * 0.7)); y = rand(H * 0.3, H * 0.7); tries++; }
+      while (tries < 80 && this.bubbles.some(o => Math.hypot(o.x - x, o.y - y) < o.r + R + 10));
+      const a = rand(0, TAU), sp = rand(35, 65);
+      this.bubbles.push({ i, word, x, y, r: R, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, alive: true, phase: rand(0, TAU), pop: 0 });
+    });
+  },
+  onInput(ev) {
+    const E = this.E;
+    if (ev.type === "down") {
+      if (ev.player < 0 || !E.canPlay()) return;
+      const b = this.balls[ev.player]; if (b.state !== "tee" || b.aim) return;   // one ball per player
+      b.aim = { id: ev.id, x: ev.x, y: ev.y };
+    } else {
+      const b = this.balls.find(o => o.aim && o.aim.id === ev.id); if (!b) return;
+      b.aim.x = ev.x; b.aim.y = ev.y;
+      if (ev.type === "up" || ev.type === "cancel") {
+        const dx = b.x - b.aim.x, dy = b.y - b.aim.y, len = Math.hypot(dx, dy), power = Math.min(len, this.MAX_DRAG) / this.MAX_DRAG;
+        b.aim = null;
+        if (ev.type === "up" && power > 0.08 && E.canPlay()) {
+          const sp = 220 + power * 1150; b.vx = dx / len * sp; b.vy = dy / len * sp; b.state = "moving"; Sound.play("shoot");
+        }
+      }
+    }
+  },
+  burst(x, y, color) { for (let i = 0; i < 16; i++) { const a = rand(0, TAU), s = rand(80, 260); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.6, c: color }); } },
+  update(dt) {
+    const E = this.E, { W, H } = E;
+    // bubbles float and bounce off walls, active control zones and each other
+    for (const u of this.bubbles) {
+      if (!u.alive) { u.pop += dt; continue; }
+      u.x += u.vx * dt; u.y += u.vy * dt;
+      if (u.x < u.r) { u.x = u.r; u.vx = Math.abs(u.vx); } if (u.x > W - u.r) { u.x = W - u.r; u.vx = -Math.abs(u.vx); }
+      if (u.y < u.r) { u.y = u.r; u.vy = Math.abs(u.vy); } if (u.y > H - u.r) { u.y = H - u.r; u.vy = -Math.abs(u.vy); }
+      for (const p of E.players) { const n = circleRect(u, u.r, p.zone); if (n) reflect(u, n.nx, n.ny, 1); }
+    }
+    for (let i = 0; i < this.bubbles.length; i++) for (let j = i + 1; j < this.bubbles.length; j++) {
+      const a = this.bubbles[i], b = this.bubbles[j]; if (a.alive && b.alive) collideCircles(a, b, a.r, b.r, 1);
+    }
+    // balls: friction, walls, ball-ball, ball-bubble
+    for (const b of this.balls) {
+      if (b.state === "wait") { b.wait -= dt; if (b.wait <= 0) this.resetBall(b); continue; }
+      if (b.state !== "moving") continue;
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      const f = Math.exp(-0.9 * dt); b.vx *= f; b.vy *= f;
+      const sp = Math.hypot(b.vx, b.vy), dec = 60 * dt; if (sp > dec) { b.vx -= b.vx / sp * dec; b.vy -= b.vy / sp * dec; }
+      const r = this.BALL_R;
+      if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx) * .8; Sound.play("bump"); } if (b.x > W - r) { b.x = W - r; b.vx = -Math.abs(b.vx) * .8; Sound.play("bump"); }
+      if (b.y < r) { b.y = r; b.vy = Math.abs(b.vy) * .8; Sound.play("bump"); } if (b.y > H - r) { b.y = H - r; b.vy = -Math.abs(b.vy) * .8; Sound.play("bump"); }
+      if (Math.hypot(b.vx, b.vy) < 14) { b.state = "wait"; b.wait = 0.35; continue; }
+      for (const u of this.bubbles) {
+        if (!u.alive || Math.hypot(u.x - b.x, u.y - b.y) > u.r + r) continue;
+        if (E.state === "round") {
+          u.alive = false; u.pop = 0; this.burst(u.x, u.y, u.i === E.round.correct ? "#34C759" : "#FF3B30"); Sound.play("pop");
+          if (u.i === E.round.correct) { u.hitCorrect = true; E.award(b.p, CONFIG.GOLF_RIGHT); E.requestEnd(); }
+          else E.award(b.p, CONFIG.GOLF_WRONG);
+          b.state = "wait"; b.wait = 0.25; b.vx = b.vy = 0;
+        } else { const n = { x: b.x, y: b.y }; collideCircles(u, b, u.r, r, 0.9); }   // during reveal just bounce
+        break;
+      }
+    }
+    for (let i = 0; i < this.balls.length; i++) for (let j = i + 1; j < this.balls.length; j++) {
+      const a = this.balls[i], b = this.balls[j];
+      if (a.state === "moving" && b.state === "moving" && collideCircles(a, b, this.BALL_R, this.BALL_R, .95) > 30) Sound.play("bump");
+    }
+    for (const p of this.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .9; p.vy *= .9; p.life -= dt; }
+    this.parts = this.parts.filter(p => p.life > 0);
+  },
+  render(g) {
+    const E = this.E, T = E.theme, t = E.time, reveal = E.state === "reveal";
+    // bubbles
+    for (const u of this.bubbles) {
+      const isCorrect = E.round && u.i === E.round.correct;
+      if (!u.alive && !(reveal && isCorrect)) {                       // popping animation
+        if (u.pop < 0.3) { g.save(); g.globalAlpha = 1 - u.pop / 0.3; g.lineWidth = 3; g.strokeStyle = T.text; g.beginPath(); g.arc(u.x, u.y, u.r * (1 + u.pop * 2), 0, TAU); g.stroke(); g.restore(); }
+        continue;
+      }
+      const s = T.wobble ? 1 + Math.sin(t * 5 + u.phase) * 0.035 : 1, r = u.r * s;
+      g.save(); if (reveal && !isCorrect) g.globalAlpha = 0.3;
+      shapeCircle(g, u.x, u.y, r, T.neutral, {});
+      if (reveal && isCorrect) { g.lineWidth = 6; g.strokeStyle = "#34C759"; g.beginPath(); g.arc(u.x, u.y, r + 8 + Math.sin(t * 8) * 3, 0, TAU); g.stroke(); }
+      dualText(g, u.word, u.x, u.y, r, T.onFill(T.neutral));
+      g.restore();
+    }
+    // tees, clubs, aim lines, power bars
+    for (const b of this.balls) {
+      const p = E.players[b.p], z = p.zone, tp = this.tee(b.p), tl = z.toLocal(tp.x, tp.y);
+      g.save(); z.apply(g);
+      g.beginPath(); g.ellipse(tl.x, tl.y, 22, 22, 0, 0, TAU); g.fillStyle = alpha(p.color, .18); g.fill();
+      g.lineWidth = 2; g.setLineDash([4, 5]); g.strokeStyle = alpha(p.color, .8); g.stroke(); g.setLineDash([]);
+      // power bar (vertical, right of the tee)
+      let power = 0; if (b.aim) power = Math.min(Math.hypot(b.x - b.aim.x, b.y - b.aim.y), this.MAX_DRAG) / this.MAX_DRAG;
+      const bx = tl.x + 56, by = tl.y - 44, bh = 88;
+      roundRectPath(g, bx, by, 14, bh, 7); g.fillStyle = T.dark ? "rgba(255,255,255,.12)" : "rgba(0,0,0,.1)"; g.fill();
+      if (power > 0) { roundRectPath(g, bx, by + bh * (1 - power), 14, bh * power, 7); g.fillStyle = p.color; g.fill(); }
+      if (!b.aim) {                                   // resting club next to the tee
+        g.strokeStyle = T.dark ? "#E5E5EA" : "#3A3A3C"; g.lineWidth = 4; g.lineCap = "round";
+        g.beginPath(); g.moveTo(tl.x - 50, tl.y + 34); g.lineTo(tl.x - 26, tl.y - 30); g.stroke();
+        roundRectPath(g, tl.x - 62, tl.y + 30, 24, 10, 4); g.fillStyle = p.color; g.fill();
+      }
+      g.restore();
+      if (b.aim) {                                    // club follows the finger, dotted aim line points the other way
+        const dx = b.x - b.aim.x, dy = b.y - b.aim.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+        g.save(); g.strokeStyle = p.color; g.lineWidth = 4; g.setLineDash([2, 12]); g.lineCap = "round";
+        g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x + ux * (60 + power * 260), b.y + uy * (60 + power * 260)); g.stroke(); g.setLineDash([]);
+        g.strokeStyle = T.dark ? "#E5E5EA" : "#3A3A3C"; g.beginPath(); g.moveTo(b.aim.x, b.aim.y); g.lineTo(b.aim.x - ux * 46, b.aim.y - uy * 46); g.stroke();
+        g.fillStyle = p.color; g.beginPath(); g.arc(b.aim.x, b.aim.y, 9, 0, TAU); g.fill(); g.restore();
+      }
+      // the ball
+      if (b.state !== "wait") {
+        shapeCircle(g, b.x, b.y, this.BALL_R, "#FFFFFF", { lw: 3, stroke: p.color });
+        if (T.dark) { g.save(); g.lineWidth = 3; g.strokeStyle = p.color; g.beginPath(); g.arc(b.x, b.y, this.BALL_R, 0, TAU); g.stroke(); g.restore(); }
+        drawText(g, p.symbol, b.x, b.y + 1, { size: 13, color: T.dark ? "#FFFFFF" : p.color === "#FFCC00" ? "#1C1C1E" : p.color });
+      }
+    }
+    for (const q of this.parts) { g.globalAlpha = clamp(q.life / 0.6, 0, 1); g.fillStyle = q.c; g.beginPath(); g.arc(q.x, q.y, 4, 0, TAU); g.fill(); }
+    g.globalAlpha = 1;
+  },
+  endRound() { for (const b of this.balls) b.aim = null; },
+};
+
+/* ============================== 8. MINI GAME: QUIZ ("Kahoot") ============================== */
+/* Four colour buttons per corner; one answer per player per round; speed bonus by order. */
+const Kahoot = {
+  id: "kahoot", unit: "pts",
+  init(E) { this.E = E; this.choice = E.players.map(() => -1); this.answers = []; this.correctCount = 0; this.flash = E.players.map(() => [0, 0, 0, 0]); },
+  startRound(E) { this.choice = E.players.map(() => -1); this.answers = []; this.correctCount = 0; },
+  /* 2×2 answer buttons in a player's control area (local coordinates) */
+  buttons(z) {
+    const c = z.ctrl, gap = 10, w = (c.w - gap) / 2, h = (c.h - gap) / 2;
+    return [0, 1, 2, 3].map(i => ({ x: c.x + (i % 2) * (w + gap), y: c.y + ((i / 2) | 0) * (h + gap), w, h }));
+  },
+  /* centre bubbles: one row across the middle band */
+  bubblePos(i) {
+    const { W, H, zh } = this.E, r = clamp(Math.min((H - 2 * zh) / 2 - 6, W * 0.085), 40, 82);
+    return { x: W * (0.2 + 0.2 * i), y: H / 2 + Math.sin(this.E.time * 1.6 + i) * 4, r };
+  },
+  onInput(ev) {
+    const E = this.E;
+    if (ev.type !== "down" || ev.player < 0 || !E.canPlay()) return;
+    const pi = ev.player; if (this.choice[pi] >= 0) return;            // already locked (handles fast repeat taps)
+    const z = E.players[pi].zone, l = z.toLocal(ev.x, ev.y);
+    const i = this.buttons(z).findIndex(b => l.x >= b.x && l.x <= b.x + b.w && l.y >= b.y && l.y <= b.y + b.h);
+    if (i < 0) return;
+    this.choice[pi] = i; this.flash[pi][i] = 1; Sound.play("lock");
+    const correct = i === E.round.correct;
+    const pts = correct ? CONFIG.KAHOOT_POINTS[Math.min(this.correctCount++, 3)] : CONFIG.KAHOOT_WRONG;
+    this.answers.push({ p: pi, choice: i });
+    E.award(pi, pts);
+    if (this.choice.every(c => c >= 0)) E.requestEnd();                // everyone answered
+  },
+  update(dt) { for (const f of this.flash) for (let i = 0; i < 4; i++) f[i] = Math.max(0, f[i] - dt * 3); },
+  render(g) {
+    const E = this.E, T = E.theme, r = E.round, reveal = E.state === "reveal";
+    // centre bubbles with live answer order badges
+    if (r) r.options.forEach((word, i) => {
+      const b = this.bubblePos(i), col = ANSWER_COLORS[i], ok = i === r.correct;
+      g.save(); if (reveal && !ok) g.globalAlpha = 0.3;
+      shapeCircle(g, b.x, b.y, b.r, col, {});
+      if (reveal && ok) { g.lineWidth = 6; g.strokeStyle = T.dark ? "#FFFFFF" : "#1C1C1E"; g.beginPath(); g.arc(b.x, b.y, b.r + 9 + Math.sin(E.time * 8) * 3, 0, TAU); g.stroke(); }
+      dualText(g, word, b.x, b.y, b.r, T.onFill(col));
+      drawText(g, ANSWER_SHAPES[i], b.x - b.r * .78, b.y, { size: 18, color: T.onFill(col) });
+      g.restore();
+      // badges of players who picked this answer, in answer order
+      this.answers.filter(a => a.choice === i).forEach((a, k) => {
+        const p = E.players[a.p], ang = -Math.PI / 2 + (k - 1.5) * 0.55, bx = b.x + Math.cos(ang) * (b.r + 2), by = b.y + Math.sin(ang) * (b.r + 2);
+        g.beginPath(); g.arc(bx, by, 15, 0, TAU); g.fillStyle = p.color; g.fill(); g.lineWidth = 2.5; g.strokeStyle = T.dark ? "#000" : "#fff"; g.stroke();
+        drawText(g, p.symbol, bx, by + 1, { size: 15, color: textOn(p.color) });
+      });
+    });
+    // per-player answer buttons (rotated toward the player)
+    for (const p of E.players) {
+      const z = p.zone, ch = this.choice[p.idx]; g.save(); z.apply(g);
+      this.buttons(z).forEach((b, i) => {
+        const col = ANSWER_COLORS[i], locked = ch >= 0, mine = ch === i, ok = r && i === r.correct;
+        g.save();
+        if ((locked && !mine) || (reveal && !ok && !mine)) g.globalAlpha = 0.25;
+        const s = 1 + this.flash[p.idx][i] * 0.06, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+        g.translate(cx, cy); g.scale(s, s); g.translate(-cx, -cy);
+        shapeRound(g, b.x, b.y, b.w, b.h, 16, col, { lw: 3 });
+        const tc = T.onFill(col);
+        drawText(g, ANSWER_SHAPES[i], b.x + 22, b.y + b.h / 2, { size: 22, color: tc });
+        if (r) drawText(g, r.options[i], b.x + b.w / 2 + 12, b.y + b.h / 2, { size: 24, color: tc, maxW: b.w - 56, min: 14 });
+        if (mine) { drawText(g, "🔒", b.x + b.w - 16, b.y + 16, { size: 16 }); }
+        if (reveal && ok) { g.lineWidth = 5; g.strokeStyle = T.dark ? "#FFFFFF" : "#1C1C1E"; roundRectPath(g, b.x - 4, b.y - 4, b.w + 8, b.h + 8, 19); g.stroke(); }
+        g.restore();
+      });
+      if (ch >= 0 && !reveal) drawText(g, "Locked", z.w / 2, z.ctrl.y + z.ctrl.h + 12, { size: 16, weight: 600, color: T.dark ? "#98989D" : "#6E6E73" });
+      g.restore();
+    }
+  },
+  endRound() {},
+};
+
+/* ============================== 9. MINI GAME: CAR RUMBLE ============================== */
+/* Joystick per corner, arcade car physics, crash into the wall with the right word. */
+const Cars = {
+  id: "cars", unit: "points", WALL: 44, CAR_R: 17, plateInset: 50,
+  init(E) {
+    this.E = E; this.smoke = []; this.walls = [];
+    this.cars = E.players.map(p => ({ p: p.idx, x: 0, y: 0, a: 0, vx: 0, vy: 0, dead: 0, won: false, stick: { id: null, x: 0, y: 0 } }));
+    this.layout(); this.cars.forEach(c => this.respawn(c));
+  },
+  layout() {
+    const { W, H, zw, zh } = this.E, T = this.WALL;
+    /* target segments: the middle of each edge between the corner zones */
+    this.seg = {
+      top: { x: zw + 8, y: 0, w: W - 2 * zw - 16, h: T, rot: Math.PI },
+      bottom: { x: zw + 8, y: H - T, w: W - 2 * zw - 16, h: T, rot: 0 },
+      left: { x: 0, y: zh + 8, w: T, h: H - 2 * zh - 16, rot: Math.PI / 2 },
+      right: { x: W - T, y: zh + 8, w: T, h: H - 2 * zh - 16, rot: -Math.PI / 2 },
+    };
+    for (const c of this.cars || []) { c.x = clamp(c.x, 20, W - 20); c.y = clamp(c.y, 20, H - 20); }
+  },
+  /* start position: just outside the inner corner of the player's zone, facing the centre */
+  start(pi) {
+    const E = this.E, z = E.players[pi].zone, left = z.cx < E.W / 2, top = z.cy < E.H / 2;
+    const x = left ? z.x + z.w + 40 : z.x - 40, y = top ? z.y + z.h + 30 : z.y - 30;
+    return { x, y, a: Math.atan2(E.H / 2 - y, E.W / 2 - x) };
+  },
+  respawn(c) { const s = this.start(c.p); Object.assign(c, { x: s.x, y: s.y, a: s.a, vx: 0, vy: 0, dead: 0, won: false }); },
+  startRound(E, round) {
+    const sides = shuffle(["top", "right", "bottom", "left"]);            // shuffle wall positions every round
+    this.walls = round.options.map((word, i) => ({ i, word, side: sides[i], active: true, flash: 0 }));
+    this.cars.forEach(c => this.respawn(c));
+  },
+  joyBase(z) { const c = z.ctrl; return { lx: c.x + c.w / 2, ly: c.y + c.h / 2, R: clamp(Math.min(c.h, c.w) * 0.42, 44, 80) }; },
+  onInput(ev) {
+    const E = this.E;
+    if (ev.type === "down") {
+      if (ev.player < 0) return; const c = this.cars[ev.player]; if (c.stick.id !== null) return;
+      c.stick.id = ev.id; this.moveStick(c, ev);
+    } else {
+      const c = this.cars.find(o => o.stick.id === ev.id); if (!c) return;
+      if (ev.type === "move") this.moveStick(c, ev); else { c.stick.id = null; c.stick.x = c.stick.y = 0; }
+    }
+  },
+  /* joystick vector is measured in screen space so "push away from you" always means "toward the centre" */
+  moveStick(c, ev) {
+    const z = this.E.players[c.p].zone, jb = this.joyBase(z), base = z.toScreen(jb.lx, jb.ly);
+    let dx = ev.x - base.x, dy = ev.y - base.y; const d = Math.hypot(dx, dy);
+    if (d > jb.R) { dx = dx / d * jb.R; dy = dy / d * jb.R; }
+    c.stick.x = dx / jb.R; c.stick.y = dy / jb.R;
+  },
+  update(dt) {
+    const E = this.E, { W, H } = E, R = this.CAR_R, playing = E.state === "round";
+    for (const w of this.walls) w.flash = Math.max(0, w.flash - dt);
+    for (const c of this.cars) {
+      if (c.dead > 0) { c.dead -= dt; if (c.dead <= 0) this.respawn(c); continue; }
+      if (c.won) { c.vx *= .9; c.vy *= .9; continue; }
+      // steering: rotate toward stick direction, throttle = stick magnitude
+      const mag = Math.hypot(c.stick.x, c.stick.y);
+      if (mag > 0.15 && playing) {
+        let diff = Math.atan2(c.stick.y, c.stick.x) - c.a; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        c.a += clamp(diff, -4.6 * dt, 4.6 * dt);
+        const acc = 950 * mag; c.vx += Math.cos(c.a) * acc * dt; c.vy += Math.sin(c.a) * acc * dt;
+      }
+      // drift: keep forward speed, lose sideways speed slowly
+      const fx_ = Math.cos(c.a), fy_ = Math.sin(c.a), fwd = c.vx * fx_ + c.vy * fy_, lat = -c.vx * fy_ + c.vy * fx_;
+      const nf = fwd * Math.exp(-1.3 * dt), nl = lat * Math.exp(-5 * dt);
+      c.vx = fx_ * nf - fy_ * nl; c.vy = fy_ * nf + fx_ * nl;
+      const sp = Math.hypot(c.vx, c.vy); if (sp > 430) { c.vx *= 430 / sp; c.vy *= 430 / sp; }
+      if (Math.abs(nl) > 140 && Math.random() < 0.5 && this.smoke.length < 160) this.smoke.push({ x: c.x - fx_ * 16, y: c.y - fy_ * 16, life: 0.6 });
+      c.x += c.vx * dt; c.y += c.vy * dt;
+      // walls / targets
+      for (const side of ["top", "bottom", "left", "right"]) {
+        const s = this.seg[side], wall = this.walls.find(w => w.side === side);
+        const inSeg = side === "top" || side === "bottom" ? (c.x > s.x - 6 && c.x < s.x + s.w + 6) : (c.y > s.y - 6 && c.y < s.y + s.h + 6);
+        const limit = inSeg && wall ? this.WALL : 0;
+        let hit = false;
+        if (side === "top" && c.y - R < limit) { c.y = limit + R; hit = c.vy < 0; c.vy = Math.abs(c.vy) * .5; }
+        if (side === "bottom" && c.y + R > H - limit) { c.y = H - limit - R; hit = c.vy > 0; c.vy = -Math.abs(c.vy) * .5; }
+        if (side === "left" && c.x - R < limit) { c.x = limit + R; hit = c.vx < 0; c.vx = Math.abs(c.vx) * .5; }
+        if (side === "right" && c.x + R > W - limit) { c.x = W - limit - R; hit = c.vx > 0; c.vx = -Math.abs(c.vx) * .5; }
+        if (!hit) continue;
+        Sound.play("bump");
+        if (limit && wall.active && playing && c.dead <= 0 && !c.won) {
+          if (wall.i === E.round.correct) { c.won = true; wall.flash = 1; E.award(c.p, CONFIG.CAR_RIGHT); E.requestEnd(); }
+          else { wall.active = false; wall.flash = 1; c.dead = 1; E.award(c.p, CONFIG.CAR_WRONG); this.boom(c); }
+        }
+      }
+      for (const p of E.players) { const n = circleRect(c, R, p.zone); if (n) reflect(c, n.nx, n.ny, .4); }
+    }
+    // car-car bumps
+    for (let i = 0; i < this.cars.length; i++) for (let j = i + 1; j < this.cars.length; j++) {
+      const a = this.cars[i], b = this.cars[j]; if (a.dead > 0 || b.dead > 0) continue;
+      if (collideCircles(a, b, R, R, .9) > 60) Sound.play("bump");
+    }
+    for (const s of this.smoke) s.life -= dt; this.smoke = this.smoke.filter(s => s.life > 0);
+  },
+  boom(c) { for (let i = 0; i < 18; i++) this.smoke.push({ x: c.x + rand(-14, 14), y: c.y + rand(-14, 14), life: rand(0.4, 0.9), boom: true }); },
+  render(g) {
+    const E = this.E, T = E.theme, reveal = E.state === "reveal", r = E.round;
+    // target walls
+    for (const side of ["top", "bottom", "left", "right"]) {
+      const s = this.seg[side], w = this.walls.find(o => o.side === side);
+      if (!w) { roundRectPath(g, s.x, s.y, s.w, s.h, 14); g.fillStyle = T.dark ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.08)"; g.fill(); continue; }
+      const ok = r && w.i === r.correct;
+      g.save();
+      if (!w.active || (reveal && !ok)) g.globalAlpha = 0.3;
+      shapeRound(g, s.x + 2, s.y + 2, s.w - 4, s.h - 4, 14, w.active ? T.neutral : T.muted, { lw: 3 });
+      if (reveal && ok || w.flash > 0 && ok) { g.lineWidth = 6; g.strokeStyle = "#34C759"; roundRectPath(g, s.x - 2, s.y - 2, s.w + 4, s.h + 4, 16); g.stroke(); }
+      const len = side === "top" || side === "bottom" ? s.w : s.h;
+      drawText(g, (w.active ? "" : "✕ ") + w.word, s.x + s.w / 2, s.y + s.h / 2, { size: 26, rot: s.rot, color: T.onFill(T.neutral), maxW: len - 20, min: 14 });
+      g.restore();
+    }
+    // smoke
+    for (const s of this.smoke) { g.globalAlpha = clamp(s.life, 0, .6); g.fillStyle = s.boom ? "#FF9500" : (T.dark ? "#8E8E93" : "#C7C7CC"); g.beginPath(); g.arc(s.x, s.y, s.boom ? 9 : 7 + (0.6 - s.life) * 14, 0, TAU); g.fill(); }
+    g.globalAlpha = 1;
+    // cars
+    for (const c of this.cars) {
+      if (c.dead > 0) continue;
+      const p = E.players[c.p];
+      g.save(); g.translate(c.x, c.y); g.rotate(c.a);
+      g.fillStyle = T.dark ? "#2C2C2E" : "#1C1C1E";
+      for (const [wx, wy] of [[-12, -14], [10, -14], [-12, 10], [10, 10]]) { roundRectPath(g, wx - 5, wy, 11, 5, 2); g.fill(); }
+      shapeRound(g, -21, -12, 42, 24, 8, p.color, { lw: 3 });
+      roundRectPath(g, 4, -9, 9, 18, 3); g.fillStyle = T.dark ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.75)"; g.fill();
+      g.rotate(-c.a); drawText(g, p.symbol, -3, 1, { size: 14, color: T.onFill(p.color) });
+      g.restore();
+    }
+    // joysticks (rotated with each zone)
+    for (const c of this.cars) {
+      const p = E.players[c.p], z = p.zone, jb = this.joyBase(z);
+      g.save(); z.apply(g);
+      g.beginPath(); g.arc(jb.lx, jb.ly, jb.R, 0, TAU); g.fillStyle = T.dark ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.06)"; g.fill();
+      g.lineWidth = 2; g.strokeStyle = alpha(p.color, .6); g.stroke();
+      // knob: convert screen-space stick vector back into the zone's local frame
+      const cs = Math.cos(-z.rot), sn = Math.sin(-z.rot), kx = (c.stick.x * cs - c.stick.y * sn) * jb.R, ky = (c.stick.x * sn + c.stick.y * cs) * jb.R;
+      shapeCircle(g, jb.lx + kx, jb.ly + ky, jb.R * 0.42, p.color, { lw: 3 });
+      drawText(g, p.symbol, jb.lx + kx, jb.ly + ky + 1, { size: 22, color: T.onFill(p.color) });
+      g.restore();
+    }
+  },
+  endRound() { for (const c of this.cars) { c.stick.x = c.stick.y = 0; } },
+};
+
+const GAMES = { golf: Golf, kahoot: Kahoot, cars: Cars };
+
+/* ============================== 10. UI WIRING & BOOT ============================== */
+function showScreen(id) { $$(".screen").forEach(s => s.classList.toggle("show", s.id === id)); }
+function showCountdown(txt) {
+  const s = $("#countdown"), n = $("#cdNum"); s.classList.add("show"); n.textContent = txt;
+  n.classList.remove("go"); void n.offsetWidth; n.classList.add("go");
+  clearTimeout(showCountdown.t); showCountdown.t = setTimeout(() => s.classList.remove("show"), 900);
+}
+function bestKey() { return "wp_best_" + E.gameId; }
+function fmtScore(v) { return E.gameId === "cars" ? `${v} ${Math.abs(v) === 1 ? "point" : "points"}` : `${v} pts`; }
+function showScoreboard() {
+  const ranked = E.players.slice().sort((a, b) => b.score - a.score);
+  const top = ranked[0].score, winners = ranked.filter(p => p.score === top);
+  const banner = $("#winBanner"), sub = $("#winSub");
+  if (E.players.length === 1) {                    // solo: personal best
+    const prev = localStorage.getItem(bestKey()), best = prev === null ? null : Number(prev);
+    if (best === null || top > best) { localStorage.setItem(bestKey(), top); banner.textContent = best === null ? "🏁 First record set!" : "🏆 New personal best!"; sub.textContent = best === null ? "Play again to beat it." : `Previous best: ${fmtScore(best)}`; }
+    else { banner.textContent = "Well played!"; sub.textContent = `Personal best: ${fmtScore(best)}`; }
+  } else if (winners.length > 1) {
+    const names = winners.map(p => p.name); banner.textContent = "🤝 Draw between " + names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+    sub.textContent = `Everyone at the top has ${fmtScore(top)}.`;
+  } else { banner.textContent = `🏆 ${winners[0].name} wins!`; sub.textContent = `${CONFIG.ROUNDS} rounds of ${({ golf: "Golf", kahoot: "Quiz", cars: "Car Rumble" })[E.gameId]}`; }
+  let pos = 0, last = null;
+  $("#rankList").innerHTML = ranked.map((p, i) => {
+    if (p.score !== last) { pos = i + 1; last = p.score; }
+    return `<div class="rank ${p.score === top ? "win" : ""}"><div class="pos">${pos}</div>
+      <div class="badge" style="background:${p.color};color:${textOn(p.color)}">${p.symbol}</div>
+      <div class="nm">${p.name}</div><div class="pts">${fmtScore(p.score)}</div></div>`;
+  }).join("");
+  showScreen("scoreboard");
+}
+function refreshMuteUi() {
+  $$('[data-act="mute"]').forEach(b => { if (b.classList.contains("icon-btn")) b.textContent = Sound.muted ? "🔇" : "🔊"; });
+  $$(".muteLabel").forEach(l => l.textContent = Sound.muted ? "Sound off" : "Sound on");
+}
+function toggleFullscreen() {
+  const d = document, el = d.documentElement;
+  const isFs = d.fullscreenElement || d.webkitFullscreenElement;
+  try {
+    if (isFs) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    else if (el.requestFullscreen) el.requestFullscreen().catch(() => toast("Fullscreen is not available here."));
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    else toast("Fullscreen is not available here. Tip: add the page to your home screen.");
+  } catch (e) { toast("Fullscreen is not available here."); }
+}
+function buildPlayerPick() {
+  $("#playerPick").innerHTML = [1, 2, 3, 4].map(n => `<button class="choice players-btn" data-players="${n}">${n}
+    <span class="syms">${PLAYER_DEFS.slice(0, n).map(p => `<span style="color:${p.color === "#FFCC00" ? "#E0B000" : p.color}">${p.symbol}</span>`).join("")}</span></button>`).join("");
+  const best = localStorage.getItem(bestKey());
+  $("#soloNote").textContent = "Solo: beat your personal best" + (best !== null ? ` (${fmtScore(Number(best))})` : "") + ".";
+}
+function selectUi() {
+  $$("#gamePick .choice").forEach(b => b.classList.toggle("sel", b.dataset.game === E.gameId));
+  $$("#themePick button").forEach(b => b.classList.toggle("sel", b.dataset.theme === E.themeId));
+  document.body.classList.remove("cartoon", "realistic", "neon"); document.body.classList.add(E.themeId);
+  document.body.classList.toggle("dark", E.theme.dark);
+}
+
+/* Button handling (with a guard against very fast repeated taps) */
+let lastAct = 0;
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  const now = performance.now(); if (now - lastAct < 250) return; lastAct = now;
+  Sound.ensure();
+  if (t.dataset.game) { E.gameId = t.dataset.game; localStorage.setItem("wp_game", E.gameId); selectUi(); E.buildBackground(); Sound.play("tap"); return; }
+  if (t.dataset.theme) { E.themeId = t.dataset.theme; localStorage.setItem("wp_theme", E.themeId); selectUi(); E.buildBackground(); Sound.play("tap"); return; }
+  if (t.dataset.players) { E.numPlayers = +t.dataset.players; Sound.play("tap"); E.startGame(); return; }
+  switch (t.dataset.act) {
+    case "mute": Sound.muted = !Sound.muted; localStorage.setItem("wp_muted", Sound.muted ? "1" : "0"); if (Sound.muted) Speech.stop(); refreshMuteUi(); Sound.play("tap"); break;
+    case "fullscreen": toggleFullscreen(); break;
+    case "toPlayers": buildPlayerPick(); showScreen("players"); Sound.play("tap"); break;
+    case "toMenu": E.toMenu(); Sound.play("tap"); break;
+    case "pause": E.pause(true); Sound.play("tap"); break;
+    case "resume": E.pause(false); Sound.play("tap"); break;
+    case "replay": if (E.round && E.state === "round") Speech.german(E.round.de); break;
+    case "again": fx.clearRect(0, 0, fxCanvas.width, fxCanvas.height); E.startGame(); break;
+  }
+});
+
+/* Multi-touch input: every pointer is tracked by id and routed to the active mini game */
+function pointer(type, e) {
+  if (!E.game || !["countdown", "round", "reveal"].includes(E.state) || E.paused) return;
+  e.preventDefault();
+  const ev = { type, id: e.pointerId, x: e.clientX, y: e.clientY, player: type === "down" ? E.zoneAt(e.clientX, e.clientY) : -1 };
+  if (type === "down") try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  E.game.onInput(ev);
+}
+canvas.addEventListener("pointerdown", e => pointer("down", e));
+canvas.addEventListener("pointermove", e => pointer("move", e));
+canvas.addEventListener("pointerup", e => pointer("up", e));
+canvas.addEventListener("pointercancel", e => pointer("cancel", e));
+canvas.addEventListener("lostpointercapture", e => pointer("cancel", e));
+
+/* Block scrolling, zooming, text selection and the context menu */
+["contextmenu", "selectstart", "dragstart", "gesturestart", "gesturechange"].forEach(t => document.addEventListener(t, e => e.preventDefault()));
+document.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
+document.addEventListener("dblclick", e => e.preventDefault());
+document.addEventListener("wheel", e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+
+/* Pause automatically when the tab is hidden */
+document.addEventListener("visibilitychange", () => { if (document.hidden && !E.paused) E.pause(true); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" || e.key === "p") E.pause(!E.paused); });
+
+/* Resize (debounced background rebuild) */
+let resizeT = 0;
+addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => E.layout(), 120); });
+
+/* Main loop – fixed max step so a tab switch never causes a huge jump */
+let lastTs = 0;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0); lastTs = ts;
+  if (!E.paused) E.step(dt);
+  E.render();
+}
+
+/* Boot */
+Speech.init(); selectUi(); refreshMuteUi(); E.layout(); requestAnimationFrame(frame);
+window.WordParty = { E, GAMES, WORDS, CONFIG };   // handy for debugging / extending
+</script>
+</body>
+</html>
