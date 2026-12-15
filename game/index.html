@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Word Party · EEasy</title>
-<meta name="theme-color" content="#0066ff">
+<meta name="theme-color" content="#F2F2F7">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
 <style>
 /* ==========================================================================
@@ -15,16 +15,16 @@
    ========================================================================== */
 :root{
   --red:#FF3B30; --blue:#007AFF; --yellow:#FFCC00; --green:#34C759;
-  /* EEasy app colours (same as css/style.css of the app) */
-  --bg:#f8fafc; --card:#ffffff; --label:#1e293b; --label2:#64748b;
-  --sep:#e2e8f0; --fill:#f1f5f9; --accent:#0066ff; --accent-dark:#0052cc; --accent2:#10b981;
-  --shadow:0 10px 30px rgba(15,23,42,.10),0 0 0 1px #e2e8f0;
+  /* Same Apple-style colours as the EEasy app (css/style.css) */
+  --bg:#F2F2F7; --card:rgba(255,255,255,.94); --label:#1C1C1E; --label2:#6E6E73;
+  --sep:rgba(60,60,67,.12); --fill:rgba(118,118,128,.12); --accent:#007AFF; --accent-dark:#0062CC;
+  --shadow:0 1px 2px rgba(0,0,0,.06),0 18px 50px rgba(0,0,0,.12);
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue","Segoe UI",Roboto,system-ui,sans-serif;
 }
 body.dark{
-  --bg:#0b1220; --card:#111a2e; --label:#e2e8f0; --label2:#94a3b8;
-  --sep:#23314d; --fill:#17223a; --accent:#3b82f6; --accent-dark:#2563eb;
-  --shadow:0 10px 30px rgba(0,0,0,.5),0 0 0 1px #23314d;
+  --bg:#000; --card:rgba(28,28,30,.94); --label:#F5F5F7; --label2:#98989D;
+  --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --accent:#0A84FF; --accent-dark:#0071E3;
+  --shadow:0 18px 50px rgba(0,0,0,.6),0 0 0 .5px rgba(255,255,255,.12);
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--label);font-family:var(--font);
@@ -38,21 +38,18 @@ canvas{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:
 .screen.show{display:flex}
 .screen.dim{background:rgba(0,0,0,.18)}
 .sheet{background:var(--card);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);
-  border-radius:16px;box-shadow:var(--shadow);padding:28px 32px;width:100%;max-width:860px;max-height:100%;overflow:auto;
+  border-radius:22px;box-shadow:var(--shadow);padding:28px 32px;width:100%;max-width:860px;max-height:100%;overflow:auto;
   animation:sheetIn .35s cubic-bezier(.2,.9,.3,1.1)}
 @keyframes sheetIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
-.brand{margin:-28px -32px 20px;padding:20px 32px;border-radius:16px 16px 0 0;color:#fff;
-  background:linear-gradient(135deg,var(--accent) 0%,var(--accent2,#10b981) 100%);display:flex;align-items:center;gap:12px}
-.brand h1{color:#fff}.brand .sub{color:rgba(255,255,255,.9)}
-.brand .icon-btn{background:rgba(255,255,255,.2);color:#fff}
-.brand a.icon-btn{text-decoration:none;font-size:24px}
+.brand{margin:0 0 18px;display:flex;align-items:center;gap:12px}
+.brand a.icon-btn{text-decoration:none;font-size:24px;color:var(--accent)}
 .title-row{display:flex;align-items:center;gap:12px;margin-bottom:18px}
 h1{font-size:40px;font-weight:700;letter-spacing:-.025em;margin:0;line-height:1.05}
 .sub{font-size:20px;color:var(--label2);margin:4px 0 0}
 .label{font-size:20px;font-weight:600;color:var(--label2);margin:18px 0 10px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.choice{min-height:64px;border:0;border-radius:12px;background:var(--fill);color:var(--label);
+.choice{min-height:64px;border:0;border-radius:18px;background:var(--fill);color:var(--label);
   font:600 24px var(--font);padding:14px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;
   justify-content:center;gap:4px;transition:transform .15s ease,box-shadow .2s ease,background .2s ease}
 .choice .ico{font-size:36px;line-height:1}
@@ -62,11 +59,10 @@ h1{font-size:40px;font-weight:700;letter-spacing:-.025em;margin:0;line-height:1.
 .seg{display:flex;background:var(--fill);border-radius:16px;padding:4px;gap:4px}
 .seg button{flex:1;min-height:64px;border:0;border-radius:12px;background:transparent;color:var(--label);font:600 22px var(--font);cursor:pointer;transition:background .2s}
 .seg button.sel{background:var(--card);box-shadow:0 3px 10px rgba(0,0,0,.12)}
-.btn{min-height:64px;min-width:64px;border:0;border-radius:12px;font:600 22px var(--font);padding:0 30px;cursor:pointer;
+.btn{min-height:64px;min-width:64px;border:0;border-radius:16px;font:600 22px var(--font);padding:0 30px;cursor:pointer;
   background:var(--fill);color:var(--label);transition:transform .15s ease}
 .btn.primary{background:var(--accent);color:#fff}
-.btn.primary:hover{background:var(--accent-dark);box-shadow:0 4px 12px rgba(0,102,255,.3)}
-.choice{border:1px solid var(--sep)!important}
+.btn.primary:hover{background:var(--accent-dark)}
 .btn.wide{width:100%}
 .icon-btn{width:64px;height:64px;border:0;border-radius:50%;background:var(--fill);color:var(--label);font-size:26px;cursor:pointer;
   display:grid;place-items:center;flex:none;transition:transform .15s ease}
@@ -109,7 +105,7 @@ body.cartoon .pop{animation-timing-function:cubic-bezier(.3,1.8,.5,1)}
 /* ---------- scoreboard ---------- */
 .banner{font-size:36px;font-weight:700;letter-spacing:-.02em;text-align:center;margin:4px 0 6px}
 .banner-sub{font-size:20px;color:var(--label2);text-align:center;margin-bottom:16px}
-.rank{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:12px;background:var(--fill);margin-bottom:10px}
+.rank{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:16px;background:var(--fill);margin-bottom:10px}
 .rank.win{background:var(--card);box-shadow:inset 0 0 0 2px var(--accent)}
 .rank .pos{width:36px;font-size:24px;font-weight:700;color:var(--label2);text-align:center}
 .rank .nm{flex:1;font-size:24px;font-weight:600}
@@ -131,7 +127,7 @@ body.cartoon .pop{animation-timing-function:cubic-bezier(.3,1.8,.5,1)}
     <div class="brand">
       <a class="icon-btn" href="../#party" aria-label="Back to EEasy">←</a>
       <div>
-        <h1>📚 Word Party</h1>
+        <h1>Word Party</h1>
         <p class="sub">EEasy party game · Learn English words together · 1–4 players</p>
       </div>
       <div class="spacer"></div>

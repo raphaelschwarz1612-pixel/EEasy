@@ -1,4 +1,4 @@
-/* Layout follows the Sportler Dashboard: gradient header, tab bar, metric cards, list cards. */
+/* EEasy styles. The "Apple design layer" at the end of this file sets the final look (system font, greys, one blue accent). */
 :root {
   --primary: #0066ff;
   --primary-dark: #0052cc;
@@ -431,3 +431,113 @@ button:disabled { opacity: 0.6; cursor: default; transform: none; box-shadow: no
 .start-desc { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
 .auth-or { display: flex; align-items: center; gap: 10px; margin: 16px 0; color: var(--text-secondary); font-size: 13px; }
 .auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+/* ==========================================================================
+   Apple design layer (same look as the Word Party game):
+   system font, light grey background, white rounded cards, one blue accent,
+   segmented controls, no colour gradients.
+   ========================================================================== */
+:root {
+  --primary: #007AFF; --primary-dark: #0062CC; --accent: #34C759; --accent-2: #007AFF; --accent-3: #FF9500;
+  --bg: #F2F2F7; --surface: #FFFFFF; --surface-2: rgba(118, 118, 128, 0.12);
+  --text: #1C1C1E; --text-secondary: #6E6E73; --border: rgba(60, 60, 67, 0.12);
+  --success: #34C759; --success-bg: rgba(52, 199, 89, 0.14); --success-fg: #1E7B34;
+  --danger: #FF3B30; --danger-bg: rgba(255, 59, 48, 0.12); --danger-fg: #C4271E;
+  --warning-bg: rgba(255, 149, 0, 0.14); --warning-fg: #9A5B00;
+  --new-bg: rgba(0, 122, 255, 0.12); --new-fg: #0056B3;
+  --shadow: rgba(0, 0, 0, 0.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --primary: #0A84FF; --primary-dark: #0071E3; --accent: #30D158; --accent-2: #0A84FF;
+    --bg: #000000; --surface: #1C1C1E; --surface-2: rgba(118, 118, 128, 0.24);
+    --text: #F5F5F7; --text-secondary: #98989D; --border: rgba(84, 84, 88, 0.6);
+    --success: #30D158; --success-bg: rgba(48, 209, 88, 0.18); --success-fg: #30D158;
+    --danger: #FF453A; --danger-bg: rgba(255, 69, 58, 0.18); --danger-fg: #FF6961;
+    --warning-bg: rgba(255, 159, 10, 0.18); --warning-fg: #FFB340;
+    --new-bg: rgba(10, 132, 255, 0.2); --new-fg: #64B5FF; --shadow: rgba(0, 0, 0, 0.5);
+  }
+}
+:root[data-theme="dark"] {
+  --primary: #0A84FF; --primary-dark: #0071E3; --accent: #30D158; --accent-2: #0A84FF;
+  --bg: #000000; --surface: #1C1C1E; --surface-2: rgba(118, 118, 128, 0.24);
+  --text: #F5F5F7; --text-secondary: #98989D; --border: rgba(84, 84, 88, 0.6);
+  --success: #30D158; --success-bg: rgba(48, 209, 88, 0.18); --success-fg: #30D158;
+  --danger: #FF453A; --danger-bg: rgba(255, 69, 58, 0.18); --danger-fg: #FF6961;
+  --warning-bg: rgba(255, 159, 10, 0.18); --warning-fg: #FFB340;
+  --new-bg: rgba(10, 132, 255, 0.2); --new-fg: #64B5FF; --shadow: rgba(0, 0, 0, 0.5);
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Segoe UI", Roboto, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; letter-spacing: -0.01em;
+}
+
+/* Header: frosted bar with a large title (like iOS) */
+.header {
+  position: sticky; top: 0; z-index: 10;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  color: var(--text); box-shadow: none; border-bottom: 0.5px solid var(--border);
+  padding-block: calc(16px + env(safe-area-inset-top, 0px)) 14px;
+}
+.header h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.03em; }
+.header p { font-size: 15px; color: var(--text-secondary); opacity: 1; }
+.chip { background: var(--surface-2); color: var(--text); border-radius: 999px; }
+.btn-ghost { background: var(--surface-2); color: var(--primary); border: 0; border-radius: 999px; padding: 8px 14px; }
+.btn-ghost:hover { background: var(--surface-2); color: var(--primary); }
+
+/* Tabs as an iOS segmented control */
+.tabs { border-bottom: 0; background: var(--surface-2); border-radius: 12px; padding: 4px; gap: 2px; }
+.tab-button {
+  flex: 1; border: 0; margin: 0; border-radius: 9px; padding: 9px 12px; font-weight: 600;
+  color: var(--text); background: transparent;
+}
+.tab-button:hover { color: var(--text); }
+.tab-button.active { background: var(--surface); color: var(--text); border: 0; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04); }
+
+/* Cards: white, rounded, soft shadow, no border */
+.card, .chart-container, .form-section, .start-tile, .flashcard {
+  border: 0; border-radius: 18px; box-shadow: 0 1px 2px var(--shadow), 0 6px 20px var(--shadow);
+}
+.metric-card::before, .flashcard::before { display: none; }
+.metric-label { text-transform: none; letter-spacing: 0; font-size: 14px; }
+.metric-value { letter-spacing: -0.03em; font-size: 34px; }
+.chart-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.bar-fill, .mini-bar { background: var(--primary); }
+.wotd-ex { border-left-color: var(--primary); }
+
+/* Start tiles */
+.start-tile { padding: 18px; min-height: 104px; }
+.start-tile:hover { border: 0; box-shadow: 0 1px 2px var(--shadow), 0 10px 28px rgba(0, 0, 0, 0.1); }
+.start-ico { font-size: 30px; }
+.start-name { font-size: 17px; }
+.start-desc { font-size: 14px; }
+
+/* Buttons: rounded, no lift on hover */
+button { border-radius: 12px; font-size: 15px; padding: 12px 20px; }
+button:hover { background: var(--primary-dark); transform: none; box-shadow: none; }
+button:active { transform: scale(0.98); }
+button:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent); }
+.btn-secondary { background: var(--surface-2); color: var(--primary); border: 0; }
+.btn-secondary:hover { background: var(--surface-2); filter: brightness(0.96); }
+.btn-success { background: var(--success); }
+.btn-success:hover { background: var(--success); filter: brightness(0.95); }
+.tab-button:hover, .segmented button:hover, .start-tile:hover, .option:hover { filter: none; }
+.tab-button:hover { background: transparent; }
+.tab-button.active:hover { background: var(--surface); }
+
+/* Forms */
+input[type="text"], input[type="email"], input[type="password"], input[type="search"], select {
+  border-radius: 12px; border: 0; background: var(--surface-2); color: var(--text);
+}
+input:focus, select:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent); }
+.segmented { border-radius: 12px; }
+.segmented button { border-radius: 9px; font-weight: 600; }
+
+/* Quiz options and alerts */
+.option { border: 0; border-radius: 14px; background: var(--surface-2); box-shadow: inset 0 0 0 2px transparent; }
+.option:hover { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--primary); }
+.option.correct { box-shadow: inset 0 0 0 2px var(--success); }
+.option.wrong { box-shadow: inset 0 0 0 2px var(--danger); }
+.alert { border-left: 0; border-radius: 14px; }
+.list-item { border-color: var(--border); }
