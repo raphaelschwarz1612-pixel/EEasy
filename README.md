@@ -8,6 +8,7 @@ It works on any phone, tablet or laptop in the browser. No app store needed.
 - **Quiz**: 10 short questions (meanings, gap sentences, German → English)
 - **Word list**: search all 140 words in English or German
 - **Party game** (`game/index.html`): Word Party, a 1–4 player game on one screen (Golf, Quiz, Car Rumble) that works offline
+- **Mystery Files** (`games/mystery-files/`): a detective game with 5 cases. Inspect places, interview people, find contradictions on the evidence board and name the culprit. Uses your EEasy word list (words you don't know yet come first, wrong words go back to "Still learning"), and gives XP and coins
 - **Accounts**: everyone signs up with their own email and password, and their progress is saved online
 
 Topics: Travel, School & Uni, Work & Jobs, Tech & Social Media, Health & Sport, Environment, Everyday Life & Feelings (20 words each).
@@ -23,6 +24,7 @@ Topics: Travel, School & Uni, Work & Jobs, Tech & Social Media, Health & Sport, 
 | `js/store.js` | Accounts and saving progress |
 | `js/config.js` | Your Supabase keys go here |
 | `game/index.html` | Word Party party game (one self-contained file) |
+| `games/mystery-files/` | Mystery Files detective game (`cases.js` = the stories, `game.js` = the game) |
 | `supabase/setup.sql` | Creates the database table (run once) |
 
 Until you add Supabase keys, the app runs in **demo mode**: it works, but progress is only saved on that one device and there are no accounts.

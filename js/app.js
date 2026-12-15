@@ -561,12 +561,16 @@
       '<path d="M30 25 l6 -8 l6 8 z" fill="#fff"/><circle cx="84" cy="25" r="5" fill="#fff"/><rect x="31" y="50" width="10" height="10" fill="#1C1C1E"/><path d="M84 47 l2.5 5 5 .7 -3.7 3.5 .9 5 -4.7 -2.4 -4.7 2.4 .9 -5 -3.7 -3.5 5 -.7z" fill="#fff"/></svg>',
     cars: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="14" fill="#47484B"/><path d="M60 0 V80 M0 40 H120" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-dasharray="10 9"/>' +
       '<rect x="34" y="4" width="52" height="11" rx="5" fill="#F2F2F7"/><g transform="rotate(-30 56 50)"><rect x="40" y="42" width="32" height="18" rx="6" fill="#FF3B30"/><rect x="60" y="45" width="7" height="12" rx="2" fill="#fff" opacity=".75"/></g>' +
-      '<g transform="rotate(20 88 60)"><rect x="76" y="53" width="26" height="14" rx="5" fill="#007AFF"/></g></svg>'
+      '<g transform="rotate(20 88 60)"><rect x="76" y="53" width="26" height="14" rx="5" fill="#007AFF"/></g></svg>',
+    mystery: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="14" fill="#C8B79A"/>' +
+      '<rect x="14" y="14" width="34" height="26" rx="2" fill="#fff" transform="rotate(-4 31 27)"/><rect x="70" y="40" width="36" height="28" rx="2" fill="#FFF3C4" transform="rotate(3 88 54)"/>' +
+      '<path d="M31 18 Q 60 60 88 44" fill="none" stroke="#D70015" stroke-width="2"/><circle cx="31" cy="18" r="3.5" fill="#D70015"/><circle cx="88" cy="44" r="3.5" fill="#D70015"/>' +
+      '<circle cx="62" cy="30" r="11" fill="none" stroke="#1C1C1E" stroke-width="4"/><path d="M70 38 l10 10" stroke="#1C1C1E" stroke-width="5" stroke-linecap="round"/></svg>'
   };
 
   /* Party tab: one tile per game, a tap starts that game straight away */
   function renderParty() {
-    const games = [['golf', 'Golf'], ['sling', 'Slingshot'], ['kahoot', 'Quiz'], ['cars', 'Car Rumble']];
+    const games = [['golf', 'Golf'], ['sling', 'Slingshot'], ['kahoot', 'Quiz'], ['cars', 'Car Rumble'], ['mystery', 'Mystery Files']];
     return '<div class="game-tiles">' + games.map(function (g) {
       return '<button class="game-tile" data-action="open-game" data-game="' + g[0] + '">' +
         '<span class="game-art">' + GAME_ART[g[0]] + '</span><span class="game-name">' + g[1] + '</span></button>';
@@ -605,7 +609,12 @@
     'quiz-pick': function (el) { quizPick(Number(el.dataset.idx)); },
     'quiz-next': quizNext,
     'word-cycle': function (el) { cycleWord(el.dataset.id); },
-    'open-game': function (el) { window.location.href = 'game/' + (el && el.dataset.game ? '?game=' + el.dataset.game : ''); }
+    'open-game': function (el) {
+      const g = el && el.dataset.game;
+      // games with their own folder in games/; the others are Word Party games in game/
+      const own = { mystery: 'games/mystery-files/' };
+      window.location.href = own[g] || ('game/' + (g ? '?game=' + g : ''));
+    }
   };
 
   document.addEventListener('click', function (e) {
