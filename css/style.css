@@ -541,3 +541,40 @@ input:focus, select:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--prima
 .option.wrong { box-shadow: inset 0 0 0 2px var(--danger); }
 .alert { border-left: 0; border-radius: 14px; }
 .list-item { border-color: var(--border); }
+
+/* Dropdown menus (navigation and account) */
+.icon { flex-shrink: 0; display: block; }
+.nav-bar { display: flex; }
+.dropdown { position: relative; }
+.menu-button {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--surface-2); color: var(--text);
+  border-radius: 999px; padding: 8px 14px; font-weight: 600;
+}
+.menu-button:hover { background: var(--surface-2); color: var(--text); filter: brightness(0.97); }
+.menu-button[aria-expanded="true"] .icon:last-child { transform: rotate(180deg); }
+.nav-button { padding: 10px 16px; font-size: 16px; background: var(--surface); box-shadow: 0 1px 2px var(--shadow), 0 4px 14px var(--shadow); }
+.nav-button:hover { background: var(--surface); }
+.menu {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 50;
+  min-width: 260px; padding: 6px;
+  background: var(--surface); border-radius: 14px;
+  box-shadow: 0 0 0 0.5px var(--border), 0 12px 32px rgba(0, 0, 0, 0.18);
+  display: flex; flex-direction: column; gap: 2px;
+  animation: menu-in 0.14s ease-out;
+}
+.menu-right { left: auto; right: 0; min-width: 200px; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+.menu-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  background: transparent; color: var(--text); border-radius: 10px; padding: 10px 12px; font-weight: 500;
+}
+.menu-item:hover { background: var(--surface-2); color: var(--text); }
+.menu-item.active { color: var(--primary); }
+.menu-item.active:hover { color: var(--primary); }
+.menu-text { display: flex; flex-direction: column; }
+.menu-label { font-weight: 600; }
+.menu-desc { font-size: 13px; color: var(--text-secondary); font-weight: 400; }
+.menu-note { padding: 8px 12px 6px; font-size: 13px; color: var(--text-secondary); }
+.start-ico { color: var(--primary); }
+@media (prefers-reduced-motion: reduce) { .menu { animation: none; } }

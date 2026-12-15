@@ -4,12 +4,27 @@
   const Store = window.Store;
   const QUIZ_LENGTH = 10;
   const TABS = [
-    { id: 'overview', label: '📊 Overview' },
-    { id: 'cards', label: '🃏 Flashcards' },
-    { id: 'quiz', label: '✅ Quiz' },
-    { id: 'words', label: '📖 Word list' },
-    { id: 'party', label: '🎉 Party game' }
+    { id: 'overview', label: 'Overview', desc: 'Your progress at a glance', icon: 'home' },
+    { id: 'cards', label: 'Flashcards', desc: 'Learn new words', icon: 'cards' },
+    { id: 'quiz', label: 'Quiz', desc: '10 short questions', icon: 'check' },
+    { id: 'words', label: 'Word list', desc: 'Search all words', icon: 'list' },
+    { id: 'party', label: 'Party game', desc: 'Play with 1–4 friends', icon: 'party' }
   ];
+
+  // Simple line icons (SVG), so the app looks the same on every phone.
+  const ICON_PATHS = {
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+    cards: '<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>',
+    check: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+    party: '<rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 11v4M5 13h4"/><circle cx="16" cy="12" r="1"/><circle cx="18" cy="14" r="1"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    chevron: '<path d="M6 9l6 6 6-6"/>'
+  };
+  function icon(name, size) {
+    const n = size || 20;
+    return '<svg class="icon" width="' + n + '" height="' + n + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON_PATHS[name] + '</svg>';
+  }
 
   const state = {
     tab: TABS.some(function (t) { return '#' + t.id === location.hash; }) ? location.hash.slice(1) : 'overview',
@@ -20,7 +35,8 @@
     cards: { topic: 'all', hideKnown: true, deck: [], i: 0, flipped: false, built: false },
     quizTopic: 'all',
     quiz: null,
-    list: { q: '', topic: 'all' }
+    list: { q: '', topic: 'all' },
+    menu: null
   };
 
   // ---------- helpers ----------
@@ -53,7 +69,7 @@
 
   function topicName(id) {
     const t = TOPICS.find(function (t) { return t.id === id; });
-    return t ? t.icon + ' ' + t.name : '🌐 All topics';
+    return t ? t.name : 'All topics';
   }
 
   function wordsFor(topic) {
@@ -61,9 +77,9 @@
   }
 
   function topicOptions(selected) {
-    return '<option value="all"' + (selected === 'all' ? ' selected' : '') + '>🌐 All topics</option>' +
+    return '<option value="all"' + (selected === 'all' ? ' selected' : '') + '>All topics</option>' +
       TOPICS.map(function (t) {
-        return '<option value="' + t.id + '"' + (selected === t.id ? ' selected' : '') + '>' + t.icon + ' ' + esc(t.name) + '</option>';
+        return '<option value="' + t.id + '"' + (selected === t.id ? ' selected' : '') + '>' + esc(t.name) + '</option>';
       }).join('');
   }
 
@@ -111,8 +127,14 @@
     if (!Store.online) {
       right = '<span class="chip">Demo mode</span>';
     } else if (Store.user) {
-      right = '<span class="chip">👤 ' + esc(Store.username) + '</span>' +
-        '<button class="btn-ghost" data-action="signout">Sign out</button>';
+      const open = state.menu === 'account';
+      right = '<div class="dropdown">' +
+        '<button class="menu-button" data-action="toggle-menu" data-menu="account" aria-haspopup="true" aria-expanded="' + open + '">' +
+          icon('user', 18) + '<span>' + esc(Store.username) + '</span>' + icon('chevron', 16) + '</button>' +
+        (open ? '<div class="menu menu-right" role="menu">' +
+          '<div class="menu-note">Signed in as <strong>' + esc(Store.username) + '</strong></div>' +
+          '<button class="menu-item" role="menuitem" data-action="signout">Sign out</button></div>' : '') +
+      '</div>';
     }
     document.getElementById('account').innerHTML = right;
   }
@@ -130,7 +152,7 @@
         '<button type="submit" class="btn-block"' + (a.busy ? ' disabled' : '') + '>' + (a.busy ? 'Please wait…' : 'Start learning') + '</button>' +
       '</form>' +
       '<div class="auth-or"><span>or</span></div>' +
-      '<button class="btn-block btn-secondary" data-action="open-game">🎉 Play Word Party (no account needed)</button>' +
+      '<button class="btn-block btn-secondary" data-action="open-game">Play Word Party (no account needed)</button>' +
     '</div></div>';
   }
 
@@ -193,10 +215,10 @@
     const wotd = WORDS[Number(seed) % WORDS.length];
 
     let html = renderStartTiles() + '<div class="grid">' +
-      metric('📚 Words known', known, 'of ' + WORDS.length, learning + ' still learning') +
-      metric('✅ Quiz average', avg === null ? '—' : avg + '%', '', quizzes.length + ' quiz' + (quizzes.length === 1 ? '' : 'zes') + ' taken') +
-      metric('🔥 Day streak', streak, streak === 1 ? 'day' : 'days', streak ? 'Learn today to keep it going' : 'Learn today to start one') +
-      metric('⭐ XP', p.xp, 'points', '+5 per known word, +10 per correct answer') +
+      metric('Words known', known, 'of ' + WORDS.length, learning + ' still learning') +
+      metric('Quiz average', avg === null ? '—' : avg + '%', '', quizzes.length + ' quiz' + (quizzes.length === 1 ? '' : 'zes') + ' taken') +
+      metric('Day streak', streak, streak === 1 ? 'day' : 'days', streak ? 'Learn today to keep it going' : 'Learn today to start one') +
+      metric('XP', p.xp, 'points', '+5 per known word, +10 per correct answer') +
     '</div>';
 
     html += '<div class="two-col">';
@@ -206,7 +228,7 @@
         const tw = wordsFor(t.id);
         const k = tw.filter(function (w) { return p.known[w.id]; }).length;
         const pct = Math.round(k / tw.length * 100);
-        return '<div class="topic-row"><div class="topic-head"><span>' + t.icon + ' ' + esc(t.name) + '</span>' +
+        return '<div class="topic-row"><div class="topic-head"><span>' + esc(t.name) + '</span>' +
           '<span class="num">' + k + ' / ' + tw.length + '</span></div>' +
           '<div class="bar"><div class="bar-fill" style="width:' + pct + '%"></div></div></div>';
       }).join('') + '</div>';
@@ -216,7 +238,7 @@
     html += '<div class="chart-container wotd"><div class="chart-title">Word of the day</div>' +
       '<div class="wotd-word">' + esc(wotd.w) + ' <span class="pos">' + esc(wotd.pos) + '</span></div>' +
       '<div class="wotd-def">' + esc(wotd.def) + '</div>' +
-      '<div class="wotd-de">🇩🇪 ' + esc(wotd.de) + '</div>' +
+      '<div class="wotd-de">German: ' + esc(wotd.de) + '</div>' +
       '<div class="wotd-ex">“' + esc(wotd.ex) + '”</div></div>';
 
     const recent = quizzes.slice(-10);
@@ -232,7 +254,7 @@
     html += '</div></div>';
 
     if (Store.online) {
-      html += '<div class="chart-container"><div class="chart-title">🏆 Leaderboard</div>';
+      html += '<div class="chart-container"><div class="chart-title">Leaderboard</div>';
       if (!state.board) {
         html += '<p class="muted">Loading…</p>';
       } else if (!state.board.length) {
@@ -276,7 +298,7 @@
     '</div>';
 
     if (!c.deck.length) {
-      return html + '<div class="chart-container empty-state"><h3>🎉 You know every word here</h3><p>Pick another topic, or untick “Hide words I know” to practise them again.</p></div>';
+      return html + '<div class="chart-container empty-state"><h3>You know every word here</h3><p>Pick another topic, or untick “Hide words I know” to practise them again.</p></div>';
     }
     if (c.i >= c.deck.length) {
       return html + '<div class="chart-container empty-state"><h3>Deck finished</h3><p>You went through all ' + c.deck.length + ' cards. Shuffle them to go again.</p><button data-action="cards-restart">Shuffle and restart</button></div>';
@@ -290,7 +312,7 @@
         (c.flipped
           ? '<span class="fc-word small-word">' + esc(w.w) + '</span>' +
             '<span class="fc-def">' + esc(w.def) + '</span>' +
-            '<span class="fc-de">🇩🇪 ' + esc(w.de) + '</span>' +
+            '<span class="fc-de">German: ' + esc(w.de) + '</span>' +
             '<span class="fc-ex">“' + esc(w.ex) + '”</span>'
           : '<span class="fc-topic">' + topicName(w.topic) + '</span>' +
             '<span class="fc-word">' + esc(w.w) + '</span>' +
@@ -298,8 +320,8 @@
             '<span class="fc-hint">Tap to see the meaning</span>') +
       '</button>' +
       '<div class="button-group">' +
-        '<button class="btn-secondary" data-action="cards-learning">🔁 Still learning</button>' +
-        '<button class="btn-success" data-action="cards-known">✓ I know it</button>' +
+        '<button class="btn-secondary" data-action="cards-learning">Still learning</button>' +
+        '<button class="btn-success" data-action="cards-known">I know it</button>' +
       '</div>';
     return html;
   }
@@ -353,7 +375,7 @@
   function renderQuiz() {
     const z = state.quiz;
     if (!z) {
-      return '<div class="form-section quiz-start"><h3>✅ Short quiz</h3>' +
+      return '<div class="form-section quiz-start"><h3>Short quiz</h3>' +
         '<p class="muted">' + QUIZ_LENGTH + ' quick questions: meanings, gap sentences and German translations. You get 10 XP for every right answer.</p>' +
         '<div class="form-group"><label for="quiz-topic">Topic</label><select id="quiz-topic" data-change="quiz-topic">' + topicOptions(state.quizTopic) + '</select></div>' +
         '<button data-action="quiz-start">Start quiz</button></div>';
@@ -362,7 +384,7 @@
     if (z.done) {
       const wrong = z.qs.filter(function (q) { return q.options[q.picked].id !== q.word.id; });
       const pct = Math.round(z.score / z.qs.length * 100);
-      const msg = pct === 100 ? 'Perfect score! 🎉' : pct >= 70 ? 'Great work!' : pct >= 40 ? 'Good effort. Keep practising.' : 'Keep going. Try the flashcards first.';
+      const msg = pct === 100 ? 'Perfect score!' : pct >= 70 ? 'Great work!' : pct >= 40 ? 'Good effort. Keep practising.' : 'Keep going. Try the flashcards first.';
       return '<div class="form-section quiz-result"><div class="metric-label">' + topicName(z.topic) + '</div>' +
         '<div class="result-score num">' + z.score + ' / ' + z.qs.length + '</div>' +
         '<p>' + msg + ' You earned <strong>' + (z.score * 10) + ' XP</strong>.</p>' +
@@ -387,7 +409,7 @@
       }).join('') + '</div>' +
       (answered
         ? '<div class="feedback ' + (q.options[q.picked].id === q.word.id ? 'good' : 'bad') + '">' +
-            (q.options[q.picked].id === q.word.id ? '✓ Correct!' : '✗ The answer is <strong>' + esc(q.word.w) + '</strong>.') +
+            (q.options[q.picked].id === q.word.id ? 'Correct!' : 'Not quite. The answer is <strong>' + esc(q.word.w) + '</strong>.') +
             ' <span class="muted">“' + esc(q.word.ex) + '”</span></div>' +
           '<div class="button-group"><button data-action="quiz-next">' + (z.i + 1 < z.qs.length ? 'Next question' : 'See result') + '</button></div>'
         : '') +
@@ -439,7 +461,7 @@
       rows.map(function (w) {
         const st = statusOf(w);
         return '<div class="list-item word-row"><div class="word-text"><strong>' + esc(w.w) + '</strong> <span class="pos">' + esc(w.pos) + '</span><br>' +
-          '<span class="small">' + esc(w.def) + '</span><br><span class="muted small">🇩🇪 ' + esc(w.de) + '</span></div>' +
+          '<span class="small">' + esc(w.def) + '</span><br><span class="muted small">German: ' + esc(w.de) + '</span></div>' +
           '<button class="status-badge ' + st.cls + '" data-action="word-cycle" data-id="' + w.id + '" aria-label="Change status of ' + esc(w.w) + '">' + st.label + '</button></div>';
       }).join('');
   }
@@ -483,9 +505,7 @@
     if (!Store.online) {
       html += '<div class="alert warning">Demo mode: your progress is saved on this device only. To turn on accounts, add your Supabase keys in <code>js/config.js</code> (see README).</div>';
     }
-    html += '<nav class="tabs" role="tablist">' + TABS.map(function (t) {
-      return '<button class="tab-button' + (state.tab === t.id ? ' active' : '') + '" role="tab" aria-selected="' + (state.tab === t.id) + '" data-action="tab" data-tab="' + t.id + '">' + t.label + '</button>';
-    }).join('') + '</nav>';
+    html += renderNav();
 
     if (state.tab === 'overview') html += renderOverview();
     else if (state.tab === 'cards') html += renderCards();
@@ -498,16 +518,26 @@
 
   // ---------- start tiles (everything reachable from the main tab) ----------
 
+  function renderNav() {
+    const cur = TABS.find(function (t) { return t.id === state.tab; }) || TABS[0];
+    const open = state.menu === 'nav';
+    return '<nav class="nav-bar"><div class="dropdown">' +
+      '<button class="menu-button nav-button" data-action="toggle-menu" data-menu="nav" aria-haspopup="true" aria-expanded="' + open + '">' +
+        icon(cur.icon) + '<span>' + cur.label + '</span>' + icon('chevron', 16) + '</button>' +
+      (open ? '<div class="menu" role="menu">' + TABS.map(function (t) {
+        return '<button class="menu-item' + (t.id === state.tab ? ' active' : '') + '" role="menuitem" data-action="tab" data-tab="' + t.id + '">' +
+          icon(t.icon) + '<span class="menu-text"><span class="menu-label">' + t.label + '</span><span class="menu-desc">' + t.desc + '</span></span></button>';
+      }).join('') + '</div>' : '') +
+    '</div></nav>';
+  }
+
+  // ---------- start tiles (everything reachable from the main tab) ----------
+
   function renderStartTiles() {
-    const tiles = [
-      ['🃏', 'Flashcards', 'Learn new words', 'data-action="tab" data-tab="cards"'],
-      ['✅', 'Quiz', '10 short questions', 'data-action="tab" data-tab="quiz"'],
-      ['📖', 'Word list', 'Search all words', 'data-action="tab" data-tab="words"'],
-      ['🎉', 'Party game', 'Play with 1–4 friends', 'data-action="open-game"']
-    ];
-    return '<div class="start-tiles">' + tiles.map(function (t) {
-      return '<button class="start-tile" ' + t[3] + '><span class="start-ico">' + t[0] + '</span>' +
-        '<span class="start-name">' + t[1] + '</span><span class="start-desc">' + t[2] + '</span></button>';
+    return '<div class="start-tiles">' + TABS.filter(function (t) { return t.id !== 'overview'; }).map(function (t) {
+      const act = t.id === 'party' ? 'data-action="open-game"' : 'data-action="tab" data-tab="' + t.id + '"';
+      return '<button class="start-tile" ' + act + '><span class="start-ico">' + icon(t.icon, 26) + '</span>' +
+        '<span class="start-name">' + t.label + '</span><span class="start-desc">' + t.desc + '</span></button>';
     }).join('') + '</div>';
   }
 
@@ -516,25 +546,30 @@
 
   function renderParty() {
     const games = [
-      ['⛳', 'Golf', 'Aim with a slingshot and hit the bubble with the right English word.'],
-      ['◆', 'Quiz', 'Tap the right answer in your corner. The fastest correct answer gets the most points.'],
-      ['🏎️', 'Car Rumble', 'Steer your car with the joystick and crash into the wall with the right word.']
+      ['Golf', 'Aim with a slingshot and hit the bubble with the right English word.'],
+      ['Quiz', 'Tap the right answer in your corner. The fastest correct answer gets the most points.'],
+      ['Car Rumble', 'Steer your car with the joystick and crash into the wall with the right word.']
     ];
     return '<div class="stack">' +
-      '<div class="card"><h2 style="font-size:20px;margin-bottom:6px">🎉 Word Party</h2>' +
+      '<div class="card"><h2 style="font-size:20px;margin-bottom:6px">Word Party</h2>' +
       '<p class="muted" style="margin-bottom:16px">A party game for 1–4 players on one screen (tablet, touch table or laptop). ' +
       'Everyone sits at a corner, hears a German word and races to find the English one. 10 rounds per game.</p>' +
-      '<button class="btn-block" data-action="open-game" style="font-size:18px;padding:16px">▶ Start Word Party</button>' +
+      '<button class="btn-block" data-action="open-game" style="font-size:18px;padding:16px">Start Word Party</button>' +
       '<p class="muted" style="margin-top:10px;font-size:13px">Tip: hold the device sideways (landscape) and use the fullscreen button in the game.</p></div>' +
       '<div class="two-col">' + games.map(function (g) {
-        return '<div class="card"><div style="font-size:32px">' + g[0] + '</div><h3 style="font-size:16px;margin:6px 0 4px">' + esc(g[1]) + '</h3><p class="muted" style="font-size:14px">' + esc(g[2]) + '</p></div>';
+        return '<div class="card"><h3 style="font-size:16px;margin:0 0 4px">' + esc(g[0]) + '</h3><p class="muted" style="font-size:14px">' + esc(g[1]) + '</p></div>';
       }).join('') + '</div></div>';
   }
 
   // ---------- events ----------
 
   const actions = {
+    'toggle-menu': function (el) {
+      state.menu = state.menu === el.dataset.menu ? null : el.dataset.menu;
+      render();
+    },
     tab: function (el) {
+      state.menu = null;
       state.tab = el.dataset.tab;
       try { history.replaceState(null, '', '#' + state.tab); } catch (e) { /* ignore */ }
       if (state.tab === 'overview') loadBoard();
@@ -543,6 +578,7 @@
     },
     'auth-mode': function (el) { state.auth.mode = el.dataset.mode; state.auth.msg = ''; render(); },
     signout: async function () {
+      state.menu = null;
       await Store.signOut();
       state.progress = null; state.quiz = null; state.board = null; state.cards.deck = []; state.cards.built = false;
       state.auth = { mode: 'signin', msg: '', msgType: 'error', busy: false };
@@ -562,7 +598,13 @@
 
   document.addEventListener('click', function (e) {
     const el = e.target.closest('[data-action]');
-    if (el && actions[el.dataset.action]) actions[el.dataset.action](el);
+    if (el && actions[el.dataset.action]) { actions[el.dataset.action](el); return; }
+    // A click anywhere outside an open menu closes it.
+    if (state.menu && !e.target.closest('.menu')) { state.menu = null; render(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && state.menu) { state.menu = null; render(); }
   });
 
   document.addEventListener('change', function (e) {

@@ -3,13 +3,13 @@
 // The example sentence must contain the word exactly, so the quiz can blank it out.
 
 window.TOPICS = [
-  { id: 'travel', name: 'Travel', icon: '✈️' },
-  { id: 'study', name: 'School & Uni', icon: '🎓' },
-  { id: 'work', name: 'Work & Jobs', icon: '💼' },
-  { id: 'tech', name: 'Tech & Social Media', icon: '📱' },
-  { id: 'health', name: 'Health & Sport', icon: '🏃' },
-  { id: 'environment', name: 'Environment', icon: '🌍' },
-  { id: 'life', name: 'Everyday Life & Feelings', icon: '💬' }
+  { id: 'travel', name: 'Travel' },
+  { id: 'study', name: 'School & Uni' },
+  { id: 'work', name: 'Work & Jobs' },
+  { id: 'tech', name: 'Tech & Social Media' },
+  { id: 'health', name: 'Health & Sport' },
+  { id: 'environment', name: 'Environment' },
+  { id: 'life', name: 'Everyday Life & Feelings' }
 ];
 
 (function () {
