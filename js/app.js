@@ -214,14 +214,14 @@
     const seed = dayKey().split('-').join('');
     const wotd = WORDS[Number(seed) % WORDS.length];
 
-    let html = renderStartTiles() + '<div class="grid">' +
+    let html = renderLeaderboard() + renderStartTiles() + '<div class="grid">' +
       metric('Words known', known, 'of ' + WORDS.length, learning + ' still learning') +
       metric('Quiz average', avg === null ? '—' : avg + '%', '', quizzes.length + ' quiz' + (quizzes.length === 1 ? '' : 'zes') + ' taken') +
-      metric('Day streak', streak, streak === 1 ? 'day' : 'days', streak ? 'Learn today to keep it going' : 'Learn today to start one') +
+      streakCard(streak) +
       metric('XP', p.xp, 'points', '+5 per known word, +10 per correct answer') +
     '</div>';
 
-    html += '<div class="two-col">';
+    html += '<div class="two-col even">';
 
     html += '<div class="chart-container"><div class="chart-title">Progress by topic</div>' +
       TOPICS.map(function (t) {
@@ -233,42 +233,48 @@
           '<div class="bar"><div class="bar-fill" style="width:' + pct + '%"></div></div></div>';
       }).join('') + '</div>';
 
-    html += '<div class="stack">';
-
-    html += '<div class="chart-container wotd"><div class="chart-title">Word of the day</div>' +
+    html += '<div class="chart-container wotd"><div class="chart-title">Word of the day</div><div class="wotd-body">' +
       '<div class="wotd-word">' + esc(wotd.w) + ' <span class="pos">' + esc(wotd.pos) + '</span></div>' +
       '<div class="wotd-def">' + esc(wotd.def) + '</div>' +
       '<div class="wotd-de">German: ' + esc(wotd.de) + '</div>' +
-      '<div class="wotd-ex">“' + esc(wotd.ex) + '”</div></div>';
+      '<div class="wotd-ex">“' + esc(wotd.ex) + '”</div></div></div>';
 
-    const recent = quizzes.slice(-10);
-    html += '<div class="chart-container"><div class="chart-title">Last quizzes</div>' +
-      (recent.length
-        ? '<div class="mini-chart">' + recent.map(function (q) {
-            const pct = Math.round(q.score / q.total * 100);
-            return '<div class="mini-col" title="' + esc(q.date) + ': ' + q.score + '/' + q.total + '"><span class="mini-val">' + pct + '</span><div class="mini-bar" style="height:' + Math.max(pct, 4) + '%"></div></div>';
-          }).join('') + '</div><div class="muted small">Score in % for your last ' + recent.length + ' quiz' + (recent.length === 1 ? '' : 'zes') + '</div>'
-        : '<div class="empty-state"><h3>No quizzes yet</h3><p>Take your first quiz to see your scores here.</p><button data-action="tab" data-tab="quiz">Start a quiz</button></div>') +
-      '</div>';
-
-    html += '</div></div>';
-
-    if (Store.online) {
-      html += '<div class="chart-container"><div class="chart-title">Leaderboard</div>';
-      if (!state.board) {
-        html += '<p class="muted">Loading…</p>';
-      } else if (!state.board.length) {
-        html += '<p class="muted">Nobody has earned XP yet. Be the first.</p>';
-      } else {
-        html += state.board.map(function (r, i) {
-          const me = Store.user && r.user_id === Store.user.id;
-          return '<div class="list-item' + (me ? ' me' : '') + '"><div><span class="rank">' + (i + 1) + '</span>' + esc(r.username) + (me ? ' (you)' : '') + '</div><strong class="num">' + r.xp + ' XP</strong></div>';
-        }).join('');
-      }
-      html += '</div>';
-    }
+    html += '</div>';
 
     return html;
+  }
+
+  /* Leaderboard on top: medal colours for the first three, animated XP bars, your row highlighted */
+  function renderLeaderboard() {
+    let rows = state.board;
+    if (!Store.online) rows = [{ user_id: 'local', username: 'You', xp: state.progress.xp }];
+    let html = '<div class="chart-container leaderboard"><div class="chart-title">Leaderboard</div>';
+    if (!rows) return html + '<p>Loading…</p></div>';
+    if (!rows.length) return html + '<p>Nobody has earned XP yet. Be the first.</p></div>';
+    const max = Math.max(1, rows[0].xp || 0);
+    html += '<div class="lb-list">' + rows.map(function (r, i) {
+      const me = !Store.online || (Store.user && r.user_id === Store.user.id);
+      const medal = i < 3 ? ' lb-' + (i + 1) : '';
+      const pct = Math.max(4, Math.round((r.xp || 0) / max * 100));
+      return '<div class="lb-row' + medal + (me ? ' me' : '') + '" style="animation-delay:' + (i * 70) + 'ms">' +
+        '<span class="lb-rank">' + (i + 1) + '</span>' +
+        '<span class="lb-name">' + esc(r.username) + (me && Store.online ? ' (you)' : '') + '</span>' +
+        '<span class="lb-bar"><span class="lb-fill" style="--w:' + pct + '%;animation-delay:' + (150 + i * 70) + 'ms"></span></span>' +
+        '<strong class="lb-xp num">' + (r.xp || 0) + ' XP</strong></div>';
+    }).join('') + '</div></div>';
+    return html;
+  }
+
+  /* Day streak with a flame that grows and changes colour the longer the streak runs */
+  function streakLevel(n) { return n <= 0 ? 0 : n < 3 ? 1 : n < 7 ? 2 : n < 14 ? 3 : n < 30 ? 4 : 5; }
+  function streakCard(streak) {
+    const lv = streakLevel(streak), size = [30, 34, 40, 46, 52, 58][lv];
+    const flame = '<svg class="flame" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path class="flame-outer" d="M12 2c.6 3.2 3 5 4.6 7.3A7.6 7.6 0 0 1 18 13.6 6 6 0 0 1 6 13.6c0-2.3 1-4 2.3-5.4.2 1.6.9 2.8 2 3.4C10 8.4 10.6 5 12 2z"/>' +
+      '<path class="flame-inner" d="M12 10.5c.4 1.6 1.6 2.4 2.2 3.6a3 3 0 0 1-.3 3.3A2.6 2.6 0 0 1 9.5 16c0-1.1.5-1.9 1.2-2.6.1.7.5 1.2 1 1.4-.3-1.6-.1-3 .3-4.3z"/></svg>';
+    return '<div class="card metric-card streak-card streak-' + lv + '"><div class="metric-label">Day streak</div>' +
+      '<div class="streak-row"><div class="metric-value num">' + streak + ' <span class="metric-unit">' + (streak === 1 ? 'day' : 'days') + '</span></div>' + flame + '</div>' +
+      '<div class="metric-meta">' + (streak ? 'Learn today to keep it going' : 'Learn today to start one') + '</div></div>';
   }
 
   function metric(label, value, unit, meta) {
@@ -531,7 +537,7 @@
 
   function renderStartTiles() {
     return '<div class="start-tiles">' + TABS.filter(function (t) { return t.id !== 'overview'; }).map(function (t) {
-      const act = t.id === 'party' ? 'data-action="open-game"' : 'data-action="tab" data-tab="' + t.id + '"';
+      const act = 'data-action="tab" data-tab="' + t.id + '"';
       return '<button class="start-tile" ' + act + '><span class="start-ico">' + icon(t.icon, 26) + '</span>' +
         '<span class="start-name">' + t.label + '</span><span class="start-desc">' + t.desc + '</span></button>';
     }).join('') + '</div>';
@@ -540,20 +546,31 @@
   // ---------- party game ----------
   // Word Party lives in game/index.html (its own full-screen page, works offline).
 
-  function renderParty() {
-    const games = [
-      ['Golf', 'Aim, charge and hit a heavy golf ball into the bubble with the right English word. Lob it over other bubbles.'],
-      ['Slingshot', 'Pull back and fire a fast stone at the right word. It bounces off up to 2 walls, and you only have 3 stones.'],
-      ['Quiz', 'Tap the right answer in your corner. The fastest correct answer gets the most points.'],
-      ['Car Rumble', 'Steer your car with the joystick and crash into the wall with the right word.']
-    ];
-    return '<div class="stack">' +
-      '<div class="card"><h2 style="font-size:20px;margin-bottom:6px">Word Party</h2>' +
+  /* small pictures for the game tiles (inline SVG, no image files) */
+  const GAME_ART = {
+    golf: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="14" fill="#5E8D47"/><rect x="40" width="40" height="80" fill="#000" opacity=".05"/>' +
+      '<circle cx="86" cy="30" r="15" fill="#F2F2F7"/><circle cx="34" cy="58" r="9" fill="#000" opacity=".25"/><circle cx="32" cy="55" r="8" fill="#fff"/>' +
+      '<path d="M32 55 Q 55 10 86 30" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/><circle cx="86" cy="30" r="17" fill="none" stroke="#FF3B30" stroke-width="2.5"/></svg>',
+    sling: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="14" fill="#B59A73"/><circle cx="20" cy="18" r="3" fill="#8E8378"/><circle cx="98" cy="66" r="2.5" fill="#756B60"/>' +
+      '<path d="M44 74 L44 52 L32 36 M44 52 L56 36" fill="none" stroke="#6B4A2B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M32 36 L40 50 L56 36" fill="none" stroke="#007AFF" stroke-width="2.5"/><circle cx="40" cy="50" r="5" fill="#8E8378"/>' +
+      '<path d="M58 30 L94 14" stroke="#fff" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/><circle cx="96" cy="20" r="13" fill="#F2F2F7"/></svg>',
+    kahoot: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="14" fill="#B88B5E"/>' +
+      '<rect x="14" y="12" width="44" height="26" rx="7" fill="#FF3B30"/><rect x="62" y="12" width="44" height="26" rx="7" fill="#007AFF"/>' +
+      '<rect x="14" y="42" width="44" height="26" rx="7" fill="#FFCC00"/><rect x="62" y="42" width="44" height="26" rx="7" fill="#34C759"/>' +
+      '<path d="M30 25 l6 -8 l6 8 z" fill="#fff"/><circle cx="84" cy="25" r="5" fill="#fff"/><rect x="31" y="50" width="10" height="10" fill="#1C1C1E"/><path d="M84 47 l2.5 5 5 .7 -3.7 3.5 .9 5 -4.7 -2.4 -4.7 2.4 .9 -5 -3.7 -3.5 5 -.7z" fill="#fff"/></svg>',
+    cars: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="14" fill="#47484B"/><path d="M60 0 V80 M0 40 H120" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-dasharray="10 9"/>' +
+      '<rect x="34" y="4" width="52" height="11" rx="5" fill="#F2F2F7"/><g transform="rotate(-30 56 50)"><rect x="40" y="42" width="32" height="18" rx="6" fill="#FF3B30"/><rect x="60" y="45" width="7" height="12" rx="2" fill="#fff" opacity=".75"/></g>' +
+      '<g transform="rotate(20 88 60)"><rect x="76" y="53" width="26" height="14" rx="5" fill="#007AFF"/></g></svg>'
+  };
 
-      '<button class="btn-block" data-action="open-game" style="font-size:18px;padding:16px;margin-top:10px">Start Word Party</button></div>' +
-      '<div class="two-col">' + games.map(function (g) {
-        return '<div class="card"><h3 style="font-size:16px;margin:0 0 4px">' + esc(g[0]) + '</h3><p class="muted" style="font-size:14px">' + esc(g[1]) + '</p></div>';
-      }).join('') + '</div></div>';
+  /* Party tab: one tile per game, a tap starts that game straight away */
+  function renderParty() {
+    const games = [['golf', 'Golf'], ['sling', 'Slingshot'], ['kahoot', 'Quiz'], ['cars', 'Car Rumble']];
+    return '<div class="game-tiles">' + games.map(function (g) {
+      return '<button class="game-tile" data-action="open-game" data-game="' + g[0] + '">' +
+        '<span class="game-art">' + GAME_ART[g[0]] + '</span><span class="game-name">' + g[1] + '</span></button>';
+    }).join('') + '</div>';
   }
 
   // ---------- events ----------
@@ -588,7 +605,7 @@
     'quiz-pick': function (el) { quizPick(Number(el.dataset.idx)); },
     'quiz-next': quizNext,
     'word-cycle': function (el) { cycleWord(el.dataset.id); },
-    'open-game': function () { window.location.href = 'game/'; }
+    'open-game': function (el) { window.location.href = 'game/' + (el && el.dataset.game ? '?game=' + el.dataset.game : ''); }
   };
 
   document.addEventListener('click', function (e) {

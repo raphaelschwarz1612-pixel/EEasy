@@ -155,13 +155,13 @@ body.cartoon .pop{animation-timing-function:cubic-bezier(.3,1.8,.5,1)}
     <div class="brand">
       <a class="icon-btn" href="../#party" aria-label="Back to EEasy"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
       <div>
-        <h1>Word Party</h1>
+        <h1 id="menuTitle">Word Party</h1>
       </div>
       <div class="spacer"></div>
       <button class="icon-btn" data-act="mute" aria-label="Sound on/off"></button>
       <button class="icon-btn" data-act="fullscreen" aria-label="Fullscreen"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
-    <label class="label" for="gameSel">Mini game</label>
+    <label class="label" for="gameSel" id="gameSelLabel">Mini game</label>
     <select id="gameSel" class="field select">
       <option value="golf">Golf</option>
       <option value="sling">Slingshot</option>
@@ -540,7 +540,7 @@ const BOT_NAMES = ["Robo Rita", "Botty", "Max Bot", "Lexi Bot"];
 const E = {
   state: "menu",            // menu | countdown | round | reveal | over
   paused: false,
-  gameId: localStorage.getItem("wp_game") || "golf",
+  gameId: (/[?&]game=(golf|sling|kahoot|cars)\b/.exec(location.search) || [])[1] || localStorage.getItem("wp_game") || "golf",
   themeId: "realistic",     // one fixed style (Realistic)
   numPlayers: 2,
   players: [], W: 0, H: 0, dpr: 1, zw: 300, zh: 220, time: 0,
@@ -2194,6 +2194,11 @@ function frame(ts) {
 
 /* Boot */
 Speech.init(); selectUi(); refreshMuteUi(); refreshMenu(); E.layout(); requestAnimationFrame(frame);
+/* opened from a game tile in the app (?game=ID): that game is picked, so the picker is hidden */
+if (/[?&]game=(golf|sling|kahoot|cars)\b/.test(location.search)) {
+  localStorage.setItem("wp_game", E.gameId);
+  $("#gameSel").style.display = "none"; $("#gameSelLabel").style.display = "none"; $("#menuTitle").textContent = gameName(E.gameId);
+}
 /* an invite link (?room=CODE) opens the join screen with the code filled in */
 (function () {
   const m = /[?&]room=([A-Za-z]{4})/.exec(location.search);
