@@ -7,7 +7,13 @@
   <meta name="description" content="Learn B1–B2 English vocabulary with flashcards and short quizzes.">
   <title>EEasy</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230066ff'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='Helvetica,Arial,sans-serif' font-weight='700'>E</text></svg>">
-  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="EEasy">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
   <header class="header">
@@ -23,9 +29,14 @@
   <main id="main" class="container"></main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=5"></script>
-  <script src="js/vocab.js?v=5"></script>
-  <script src="js/store.js?v=5"></script>
-  <script src="js/app.js?v=5"></script>
+  <script src="js/config.js?v=6"></script>
+  <script src="js/vocab.js?v=6"></script>
+  <script src="js/store.js?v=6"></script>
+  <script src="js/app.js?v=6"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    }
+  </script>
 </body>
 </html>
