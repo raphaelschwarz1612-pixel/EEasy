@@ -33,20 +33,30 @@ window.Store = (function () {
     return user;
   }
 
-  async function signUp(email, password, name) {
-    const { data, error } = await client.auth.signUp({ email, password, options: { data: { username: name } } });
-    if (error) throw error;
-    if (!data.session) return { needsConfirm: true };
-    user = data.user;
-    username = name;
-    return { needsConfirm: false };
-  }
+  // Username-only accounts (no email, no password for now).
+  // Behind the scenes each username gets a Supabase account with a made-up address and a fixed password,
+  // so the same username opens the same progress on any device. To add real passwords later,
+  // ask for one in the form and pass it here instead of secretFor().
+  const USER_DOMAIN = 'users.raphaelschwarz1612-pixel.github.io';
 
-  async function signIn(email, password) {
-    const { data, error } = await client.auth.signInWithPassword({ email, password });
-    if (error) throw error;
-    user = data.user;
+  function emailFor(name) { return name.toLowerCase() + '@' + USER_DOMAIN; }
+  function secretFor(name) { return 'eeasy-no-password-' + name.toLowerCase(); }
+
+  async function enter(name) {
+    const email = emailFor(name);
+    const password = secretFor(name);
+    let res = await client.auth.signInWithPassword({ email, password });
+    let isNew = false;
+    if (res.error) {
+      if (!/invalid login credentials/i.test(res.error.message || '')) throw res.error;
+      res = await client.auth.signUp({ email, password, options: { data: { username: name } } });
+      if (res.error) throw res.error;
+      if (!res.data.session) throw new Error('This username could not be created. Please try another one.');
+      isNew = true;
+    }
+    user = res.data.user;
     username = nameFor(user);
+    return { isNew };
   }
 
   async function signOut() {
@@ -91,7 +101,7 @@ window.Store = (function () {
   }
 
   return {
-    online, getSession, signUp, signIn, signOut, load, save, leaderboard,
+    online, getSession, enter, signOut, load, save, leaderboard,
     setSaveErrorHandler: function (fn) { onSaveError = fn; },
     get user() { return user; },
     get username() { return username; }

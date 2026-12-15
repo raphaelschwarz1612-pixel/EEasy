@@ -121,22 +121,13 @@
 
   function renderAuth() {
     const a = state.auth;
-    const signup = a.mode === 'signup';
     return '<div class="auth-wrap"><div class="form-section auth-card">' +
-      '<div class="segmented">' +
-        '<button class="' + (!signup ? 'active' : '') + '" data-action="auth-mode" data-mode="signin">Sign in</button>' +
-        '<button class="' + (signup ? 'active' : '') + '" data-action="auth-mode" data-mode="signup">Create account</button>' +
-      '</div>' +
-      '<h3>' + (signup ? 'Create your free account' : 'Welcome back') + '</h3>' +
-      '<p class="muted">' + (signup
-        ? 'Your words, quiz scores and streak are saved to your account, so you can learn on any phone or laptop.'
-        : 'Sign in to continue where you stopped.') + '</p>' +
+      '<h3>Welcome to EEasy</h3>' +
+      '<p class="muted">Just pick a username. Use the same username on any phone or laptop to continue where you stopped.</p>' +
       (a.msg ? '<div class="alert ' + a.msgType + '">' + esc(a.msg) + '</div>' : '') +
       '<form id="auth-form" novalidate>' +
-        (signup ? '<div class="form-group"><label for="auth-name">Username</label><input id="auth-name" type="text" autocomplete="nickname" maxlength="20" placeholder="e.g. lena_19" required></div>' : '') +
-        '<div class="form-group"><label for="auth-email">Email</label><input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" required></div>' +
-        '<div class="form-group"><label for="auth-pass">Password</label><input id="auth-pass" type="password" autocomplete="' + (signup ? 'new-password' : 'current-password') + '" placeholder="At least 6 characters" required></div>' +
-        '<button type="submit" class="btn-block"' + (a.busy ? ' disabled' : '') + '>' + (a.busy ? 'Please wait…' : (signup ? 'Create account' : 'Sign in')) + '</button>' +
+        '<div class="form-group"><label for="auth-name">Username</label><input id="auth-name" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="e.g. lena_19" required></div>' +
+        '<button type="submit" class="btn-block"' + (a.busy ? ' disabled' : '') + '>' + (a.busy ? 'Please wait…' : 'Start learning') + '</button>' +
       '</form>' +
       '<div class="auth-or"><span>or</span></div>' +
       '<button class="btn-block btn-secondary" data-action="open-game">🎉 Play Word Party (no account needed)</button>' +
@@ -145,29 +136,15 @@
 
   async function submitAuth() {
     const a = state.auth;
-    const email = document.getElementById('auth-email').value.trim();
-    const pass = document.getElementById('auth-pass').value;
-    const nameEl = document.getElementById('auth-name');
-    const name = nameEl ? nameEl.value.trim() : '';
+    const name = document.getElementById('auth-name').value.trim();
 
-    if (a.mode === 'signup' && !/^[\w.-]{3,20}$/.test(name)) {
+    if (!/^[A-Za-z0-9_.-]{3,20}$/.test(name)) {
       return setAuthMsg('Choose a username with 3 to 20 letters, numbers, dots, dashes or underscores.');
-    }
-    if (!email || pass.length < 6) {
-      return setAuthMsg('Enter your email and a password with at least 6 characters.');
     }
 
     a.busy = true; a.msg = ''; render();
     try {
-      if (a.mode === 'signup') {
-        const res = await Store.signUp(email, pass, name);
-        if (res.needsConfirm) {
-          a.busy = false; a.mode = 'signin';
-          return setAuthMsg('Account created. Open the link in the email we sent you, then sign in here.', 'success');
-        }
-      } else {
-        await Store.signIn(email, pass);
-      }
+      await Store.enter(name);
       a.busy = false;
       await afterLogin();
     } catch (err) {
