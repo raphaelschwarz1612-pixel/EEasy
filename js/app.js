@@ -214,7 +214,7 @@
     const seed = dayKey().split('-').join('');
     const wotd = WORDS[Number(seed) % WORDS.length];
 
-    let html = renderLeaderboard() + renderStartTiles() + '<div class="grid">' +
+    let html = renderLeaderboard() + '<div class="grid">' +
       metric('Words known', known, 'of ' + WORDS.length, learning + ' still learning') +
       metric('Quiz average', avg === null ? '—' : avg + '%', '', quizzes.length + ' quiz' + (quizzes.length === 1 ? '' : 'zes') + ' taken') +
       streakCard(streak) +
