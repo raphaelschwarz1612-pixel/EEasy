@@ -7,7 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Word Party · EEasy</title>
 <meta name="theme-color" content="#F2F2F7">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-192.png"><text y='.9em' font-size='90'>📚</text></svg>">
 <style>
 /* ==========================================================================
    UI STYLES  (Apple Human Interface inspired: system font, neutral greys,
@@ -71,6 +72,32 @@ h1{font-size:40px;font-weight:700;letter-spacing:-.025em;margin:0;line-height:1.
 .players-btn{min-height:140px;font-size:44px;font-weight:700}
 .players-btn .syms{font-size:22px;letter-spacing:4px}
 .note{font-size:18px;color:var(--label2);margin-top:14px;text-align:center}
+.sheet{touch-action:pan-y}
+.select{appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:48px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%236E6E73' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 16px center}
+label.label{display:block}
+.hint{font-size:17px;color:var(--label2);margin:8px 2px 0}
+.icon-btn svg{display:block}
+/* Phones: title under the icon buttons, full-width buttons */
+@media (max-width:600px){
+  .sheet{padding:22px 20px}
+  .brand{flex-wrap:wrap}
+  .brand>div:not(.spacer){order:5;flex-basis:100%}
+  h1{font-size:34px}
+  .btn{padding:0 14px;font-size:20px}
+  #online .row .btn{flex:1 1 40%}
+  #online .row .spacer{display:none}
+  .code{font-size:54px}
+}
+.field{min-height:64px;border:0;border-radius:16px;background:var(--fill);font:600 22px var(--font);padding:0 18px;
+  color:var(--label);width:100%;user-select:text;-webkit-user-select:text;outline:none}
+.field:focus{box-shadow:inset 0 0 0 3px var(--accent)}
+.code{font:800 64px var(--font);letter-spacing:.18em;text-align:center;margin:8px 0 4px}
+.status{font-size:20px;color:var(--label2);text-align:center;margin:10px 0}
+.member{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;background:var(--fill);margin-top:8px;font-size:20px;font-weight:600}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid var(--fill);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
 
 /* ---------- countdown ---------- */
 #countdown{z-index:35;pointer-events:none}
@@ -112,7 +139,7 @@ body.cartoon .pop{animation-timing-function:cubic-bezier(.3,1.8,.5,1)}
 .rank .pts{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
 </style>
 </head>
-<body class="cartoon">
+<body class="realistic">
 
 <!-- Game canvas (arena, objects, player control zones) -->
 <canvas id="game"></canvas>
@@ -125,40 +152,63 @@ body.cartoon .pop{animation-timing-function:cubic-bezier(.3,1.8,.5,1)}
 <div class="screen show" id="menu">
   <div class="sheet">
     <div class="brand">
-      <a class="icon-btn" href="../#party" aria-label="Back to EEasy">←</a>
+      <a class="icon-btn" href="../#party" aria-label="Back to EEasy"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
       <div>
         <h1>Word Party</h1>
-        <p class="sub">EEasy party game · Learn English words together · 1–4 players</p>
+        <p class="sub">Hear the German word, find the English one.</p>
       </div>
       <div class="spacer"></div>
-      <button class="icon-btn" data-act="mute" aria-label="Sound on/off">🔊</button>
-      <button class="icon-btn" data-act="fullscreen" aria-label="Fullscreen">⛶</button>
+      <button class="icon-btn" data-act="mute" aria-label="Sound on/off"></button>
+      <button class="icon-btn" data-act="fullscreen" aria-label="Fullscreen"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
-    <div class="label">Mini game</div>
-    <div class="grid3" id="gamePick">
-      <button class="choice sel" data-game="golf"><span class="ico">⛳</span>Golf<span class="desc">Shoot the right bubble</span></button>
-      <button class="choice" data-game="kahoot"><span class="ico">◆</span>Quiz<span class="desc">Fastest right answer wins</span></button>
-      <button class="choice" data-game="cars"><span class="ico">🏎️</span>Car Rumble<span class="desc">Crash into the right wall</span></button>
+    <label class="label" for="gameSel">Mini game</label>
+    <select id="gameSel" class="field select">
+      <option value="golf">Golf</option>
+      <option value="kahoot">Quiz</option>
+      <option value="cars">Car Rumble</option>
+    </select>
+    <p class="hint" id="gameDesc"></p>
+    <div class="label">Play on this device</div>
+    <div class="row" style="margin-top:0;flex-wrap:nowrap">
+      <select id="countSel" class="field select" style="flex:1;min-width:0">
+        <option value="1">1 player</option>
+        <option value="2">2 players</option>
+        <option value="3">3 players</option>
+        <option value="4">4 players</option>
+      </select>
+      <button class="btn primary" data-act="playLocal">Play</button>
     </div>
-    <div class="label">Style</div>
-    <div class="seg" id="themePick">
-      <button class="sel" data-theme="cartoon">Cartoon</button>
-      <button data-theme="realistic">Realistic</button>
-      <button data-theme="neon">Neon</button>
+    <p class="hint" id="soloNote"></p>
+    <div class="label">Play online with friends</div>
+    <input id="onlineName" class="field" maxlength="16" placeholder="Your name" autocomplete="nickname">
+    <div class="row" style="margin-top:12px">
+      <button class="btn" style="flex:1" data-act="hostRoom">Create room</button>
+      <button class="btn" style="flex:1" data-act="joinShow">Join room</button>
     </div>
-    <div class="row"><button class="btn primary wide" data-act="toPlayers">Continue</button></div>
+    <p class="hint" id="onlineNote">Everyone plays on their own phone. Only friends with your room code can join.</p>
   </div>
 </div>
 
-<!-- ===================== PLAYER SELECTION ===================== -->
-<div class="screen" id="players">
-  <div class="sheet">
-    <div class="title-row">
-      <div><h1>How many players?</h1><p class="sub" id="playersSub">Everyone sits at a corner of the screen.</p></div>
+<!-- ===================== ONLINE LOBBY ===================== -->
+<div class="screen" id="online">
+  <div class="sheet" style="max-width:560px">
+    <h1 id="onTitle">Online</h1>
+    <p class="sub" id="onSub"></p>
+    <div id="onJoin" style="display:none;margin-top:16px">
+      <input id="joinName" class="field" maxlength="16" placeholder="Your name" autocomplete="nickname" style="margin-bottom:12px">
+      <input id="joinCode" class="field" maxlength="4" placeholder="Room code (4 letters)" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;text-align:center;letter-spacing:.2em">
+      <div class="row" style="margin-top:12px"><button class="btn primary wide" data-act="join">Join room</button></div>
     </div>
-    <div class="grid4" id="playerPick"></div>
-    <div class="note" id="soloNote"></div>
-    <div class="row"><button class="btn" data-act="toMenu">Back</button></div>
+    <div class="code" id="onCode"></div>
+    <div class="row" id="onInvite" style="display:none;margin-top:4px;justify-content:center"><button class="btn" data-act="invite">Send invite link</button></div>
+    <div class="status" id="onStatus"></div>
+    <div id="onList"></div>
+    <div class="row">
+      <button class="btn" data-act="leaveOnline">Cancel</button>
+      <div class="spacer"></div>
+      <button class="btn" id="onBot" data-act="botNow">Play with a bot</button>
+      <button class="btn primary" id="onStart" data-act="hostStart">Start</button>
+    </div>
   </div>
 </div>
 
@@ -194,6 +244,9 @@ body.cartoon .pop{animation-timing-function:cubic-bezier(.3,1.8,.5,1)}
 
 <div id="toast"></div>
 
+<!-- Online play only (optional): Supabase Realtime from the EEasy app. Local play works offline without these. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script>
 <script>
 'use strict';
 /* ==========================================================================
@@ -203,7 +256,8 @@ body.cartoon .pop{animation-timing-function:cubic-bezier(.3,1.8,.5,1)}
    2. HELPERS                   7. MINI GAME: Golf
    3. SOUND (WebAudio)          8. MINI GAME: Quiz ("Kahoot")
    4. SPEECH (speechSynthesis)  9. MINI GAME: Car Rumble
-   5. THEMES (Cartoon/Realistic/Neon)  10. UI wiring & boot
+   5. THEMES (Cartoon/Realistic/Neon)  10. ONLINE PLAY & BOTS (Supabase Realtime)
+                                11. UI wiring & boot
    Every mini game implements the same interface:
      init(E) · startRound(E, round) · update(dt) · render(ctx) · onInput(ev) · endRound()
    (+ optional layout() after a window resize)
@@ -219,6 +273,7 @@ const CONFIG = {
   KAHOOT_WRONG: -300,
   GOLF_RIGHT: 100, GOLF_WRONG: -50,
   CAR_RIGHT: 1, CAR_WRONG: -1,
+  BOT_WAIT: 120,       // online: seconds to wait for a human opponent before a bot joins
 };
 
 /* Word list – add more entries freely: {de: "German", en: "English"} */
@@ -256,6 +311,19 @@ const SLOT_ORDER = ["BL", "TR", "BR", "TL"];
 /* Quiz answer colours (same mapping for buttons and centre bubbles) */
 const ANSWER_COLORS = ["#FF3B30", "#007AFF", "#FFCC00", "#34C759"];
 const ANSWER_SHAPES = ["▲", "◆", "●", "■"];
+
+/* Line icons (no emojis) */
+const ICON = body => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const ICONS = {
+  speaker: ICON('<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>'),
+  muted: ICON('<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/>'),
+  pause: ICON('<path d="M9 5v14M15 5v14"/>'),
+};
+const GAME_INFO = {
+  golf: "Drag back from your ball and let go to shoot. Hit the bubble with the right English word.",
+  kahoot: "Tap the right answer. The faster you are, the more points you get.",
+  cars: "Steer your car with the joystick and crash into the wall with the right word.",
+};
 
 const FONT = getComputedStyle(document.documentElement).getPropertyValue("--font") || "system-ui,sans-serif";
 const TAU = Math.PI * 2;
@@ -383,7 +451,7 @@ const Speech = {
   german(text) {
     this.load();
     if (!this.ok || !this.de) {
-      if (!this.warned) { this.warned = true; toast("No German voice on this device – just read the word 🙂"); }
+      if (!this.warned) { this.warned = true; toast("No German voice on this device. Just read the word."); }
       return;
     }
     this.speak(text, "de-DE", this.de);
@@ -396,22 +464,6 @@ const Speech = {
 /* A theme decides how shapes are painted and draws a cached background.
    paint(ctx, fill, opt) is called with a path already built on ctx. */
 const THEMES = {
-  cartoon: {
-    dark: false, text: "#1C1C1E", plate: "#FFFFFF", neutral: "#FFFFFF", muted: "#D1D1D6",
-    zone: "rgba(255,255,255,.75)", wobble: true,
-    paint(ctx, fill, opt = {}) {
-      ctx.fillStyle = fill; ctx.fill();
-      ctx.lineJoin = "round"; ctx.lineWidth = opt.lw ?? 4; ctx.strokeStyle = opt.stroke ?? "#1C1C1E"; ctx.stroke();
-    },
-    onFill: hex => textOn(hex),
-    background(g, W, H, game) {
-      const base = { golf: "#E4F3E1", kahoot: "#F2F2F7", cars: "#E9E9EE" }[game] || "#F2F2F7";
-      g.fillStyle = base; g.fillRect(0, 0, W, H);
-      g.fillStyle = "rgba(0,0,0,.035)";                     // soft polka dots
-      for (let y = 20; y < H; y += 56) for (let x = ((y / 56) % 2) * 28 + 20; x < W; x += 56) { g.beginPath(); g.arc(x, y, 6, 0, TAU); g.fill(); }
-      if (game === "cars") { g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 6; g.setLineDash([26, 22]); g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke(); g.setLineDash([]); }
-    },
-  },
   realistic: {
     dark: false, text: "#1C1C1E", plate: "rgba(255,255,255,.9)", neutral: "#F7F7F5", muted: "#BDBDBD",
     zone: "rgba(255,255,255,.55)", wobble: false,
@@ -452,25 +504,6 @@ const THEMES = {
       v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.28)"); g.fillStyle = v; g.fillRect(0, 0, W, H);
     },
   },
-  neon: {
-    dark: true, text: "#F5F5F7", plate: "rgba(18,18,28,.85)", neutral: "#E5E5EA", muted: "#48484A",
-    zone: "rgba(255,255,255,.04)", wobble: false,
-    paint(ctx, fill, opt = {}) {
-      ctx.fillStyle = alpha(fill, .16); ctx.fill();
-      ctx.save(); ctx.shadowColor = fill; ctx.shadowBlur = opt.glow ?? 16; ctx.lineWidth = opt.lw ? Math.min(opt.lw, 3) : 3;
-      ctx.strokeStyle = fill; ctx.stroke(); ctx.restore();
-    },
-    onFill: () => "#FFFFFF",
-    background(g, W, H, game) {
-      g.fillStyle = "#05050A"; g.fillRect(0, 0, W, H);
-      const step = 48; g.strokeStyle = "rgba(10,132,255,.16)"; g.lineWidth = 1; g.beginPath();
-      for (let x = (W / 2) % step; x < W; x += step) { g.moveTo(x, 0); g.lineTo(x, H); }
-      for (let y = (H / 2) % step; y < H; y += step) { g.moveTo(0, y); g.lineTo(W, y); }
-      g.stroke();
-      const c = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * .6);
-      c.addColorStop(0, "rgba(10,132,255,.14)"); c.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = c; g.fillRect(0, 0, W, H);
-    },
-  },
 };
 /* Shape helpers that delegate painting to the active theme */
 function shapeCircle(ctx, x, y, r, fill, opt = {}) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); E.theme.paint(ctx, fill, { ...opt, bb: { x: x - r, y: y - r, w: 2 * r, h: 2 * r } }); }
@@ -480,32 +513,49 @@ function shapeRound(ctx, x, y, w, h, r, fill, opt = {}) { roundRectPath(ctx, x, 
 const canvas = $("#game"), ctx = canvas.getContext("2d");
 const fxCanvas = $("#fx"), fx = fxCanvas.getContext("2d");
 const bgCanvas = document.createElement("canvas"), bgCtx = bgCanvas.getContext("2d");
+const BOT_NAMES = ["Robo Rita", "Botty", "Max Bot", "Lexi Bot"];
 
 const E = {
-  state: "menu",            // menu | players | countdown | round | reveal | over
+  state: "menu",            // menu | countdown | round | reveal | over
   paused: false,
   gameId: localStorage.getItem("wp_game") || "golf",
-  themeId: localStorage.getItem("wp_theme") || "cartoon",
+  themeId: "realistic",     // one fixed style (Realistic)
   numPlayers: 2,
   players: [], W: 0, H: 0, dpr: 1, zw: 300, zh: 220, time: 0,
+  arena: { x: 0, y: 0, w: 0, h: 0 },   // free play area (whole screen, or above the phone control bar)
+  personal: false,          // one control area at the bottom (solo, phones and online play)
+  online: false, isHost: false, me: 0, // online: who am I, am I the host who runs the rules?
   round: null, roundNo: 0, timeLeft: 0, revealLeft: 0, countdown: 0, deck: [], endRequested: false,
+  answers: [], correctCount: 0,       // quiz answers of this round (in order)
   game: null, confetti: [], lastTick: 0,
   get theme() { return THEMES[this.themeId]; },
   canPlay() { return this.state === "round" && !this.paused; },
+  isLocal(p) { return !this.online || p.idx === this.me; },
+  get localPlayers() { return this.players.filter(p => this.isLocal(p)); },
+  /* the host (or a local game) decides scores; online guests only send requests */
+  get authority() { return !this.online || this.isHost; },
 
-  /* ----- layout: corner zones that are rotated toward each player ----- */
+  /* ----- layout: corner zones rotated toward each player, or one wide zone at the bottom ----- */
   layout() {
     this.W = innerWidth; this.H = innerHeight; this.dpr = Math.min(CONFIG.MAX_DPR, devicePixelRatio || 1);
     for (const c of [canvas, fxCanvas]) { c.width = Math.round(this.W * this.dpr); c.height = Math.round(this.H * this.dpr); }
-    this.zw = Math.min(clamp(this.W * 0.3, 280, 420), this.W * 0.42);
-    this.zh = Math.min(clamp(this.H * 0.38, 210, 320), this.H * 0.45);
-    this.players.forEach(p => p.zone = this.makeZone(p.slot));
+    this.personal = this.online || this.players.length === 1;
+    if (this.personal) {
+      this.zw = Math.min(this.W - 16, 640);
+      this.zh = Math.min(clamp(this.H * 0.32, 180, 280), this.H * 0.42);
+      this.arena = { x: 0, y: 0, w: this.W, h: this.H - this.zh };
+    } else {
+      this.zw = Math.min(clamp(this.W * 0.3, 280, 420), this.W * 0.42);
+      this.zh = Math.min(clamp(this.H * 0.38, 210, 320), this.H * 0.45);
+      this.arena = { x: 0, y: 0, w: this.W, h: this.H };
+    }
+    this.players.forEach(p => p.zone = this.isLocal(p) ? this.makeZone(this.personal ? "P" : p.slot) : null);
     this.buildBackground(); this.buildHud();
     if (this.game && this.game.layout) this.game.layout();
   },
   makeZone(slot) {
     const { W, H, zw, zh } = this;
-    const pos = { BL: [0, H - zh, 0], BR: [W - zw, H - zh, 0], TR: [W - zw, 0, Math.PI], TL: [0, 0, Math.PI] }[slot];
+    const pos = { BL: [0, H - zh, 0], BR: [W - zw, H - zh, 0], TR: [W - zw, 0, Math.PI], TL: [0, 0, Math.PI], P: [(W - zw) / 2, H - zh, 0] }[slot];
     const z = { slot, x: pos[0], y: pos[1], w: zw, h: zh, rot: pos[2], cx: pos[0] + zw / 2, cy: pos[1] + zh / 2 };
     const c = Math.cos(z.rot), s = Math.sin(z.rot);
     /* local (player's view: 0,0 = their top-left of the zone) → screen */
@@ -517,7 +567,7 @@ const E = {
     z.ctrl = { x: 12, y: 12, w: zw - 24, h: zh - 64 - 10 - 22 };   // control area above the HUD bar
     return z;
   },
-  zoneAt(x, y) { for (const p of this.players) if (p.zone.contains(x, y)) return p.idx; return -1; },
+  zoneAt(x, y) { for (const p of this.players) if (p.zone && p.zone.contains(x, y)) return p.idx; return -1; },
 
   buildBackground() {
     bgCanvas.width = canvas.width; bgCanvas.height = canvas.height;
@@ -525,35 +575,63 @@ const E = {
     this.theme.background(bgCtx, this.W, this.H, this.gameId);
   },
 
-  /* ----- HUD (HTML) – one rotated bar per player ----- */
+  /* ----- HUD (HTML) – one rotated bar per player on this device ----- */
   buildHud() {
     const hud = $("#hud"); hud.innerHTML = "";
     for (const p of this.players) {
+      if (!p.zone) { p.el = p.scoreEl = p.nameEl = null; continue; }
       const z = p.zone, el = document.createElement("div");
       el.className = "corner";
       Object.assign(el.style, { width: z.w + "px", height: z.h + "px", left: z.x + "px", top: z.y + "px", transform: `rotate(${z.rot}rad)` });
       el.innerHTML = `<div class="bar">
           <div class="badge" style="background:${p.color};color:${textOn(p.color)}">${p.symbol}</div>
-          <div class="who"><div class="nm">${p.name}</div><div class="sc">0</div></div>
-          <button class="icon-btn" data-act="replay" aria-label="Replay word">🔊</button>
-          <button class="icon-btn" data-act="pause" aria-label="Pause">⏸</button></div>`;
-      hud.appendChild(el); p.el = el; p.scoreEl = el.querySelector(".sc");
-      this.updateScore(p);
+          <div class="who"><div class="nm"></div><div class="sc">0</div></div>
+          <button class="icon-btn" data-act="replay" aria-label="Replay word">${ICONS.speaker}</button>
+          <button class="icon-btn" data-act="pause" aria-label="Pause">${ICONS.pause}</button></div>`;
+      hud.appendChild(el); p.el = el; p.scoreEl = el.querySelector(".sc"); p.nameEl = el.querySelector(".nm");
+    }
+    this.updateScores();
+  },
+  updateScores() {
+    const ranked = this.players.slice().sort((a, b) => b.score - a.score);
+    for (const p of this.players) {
+      if (!p.scoreEl) continue;
+      p.scoreEl.textContent = p.score;
+      p.nameEl.textContent = this.online ? `${p.name} · ${ordinal(ranked.findIndex(q => q.score === p.score) + 1)} of ${this.players.length}` : p.name;
     }
   },
-  updateScore(p) { if (p.scoreEl) p.scoreEl.textContent = p.score; },
-
-  /* ----- scoring with pop-up animation ----- */
-  award(pi, pts) {
-    const p = this.players[pi]; if (!p) return;
-    p.score += pts; this.updateScore(p);
+  popup(pi, pts) {
+    const p = this.players[pi]; if (!p || !p.el) return;
     const pop = document.createElement("div");
     pop.className = "pop " + (pts >= 0 ? "plus" : "minus");
     pop.textContent = (pts >= 0 ? "+" : "−") + Math.abs(pts);
     p.el.appendChild(pop); pop.addEventListener("animationend", () => pop.remove());
     Sound.play(pts >= 0 ? "correct" : "wrong");
   },
-  requestEnd() { this.endRequested = true; },
+
+  /* ----- scoring: the authority applies points; online guests send a request to the host ----- */
+  award(pi, pts) {
+    if (!this.authority) { Online.toHost({ t: "award", pi, pts, no: this.roundNo }); return; }
+    if (this.state !== "round") return;                    // too late: round already over
+    const p = this.players[pi]; if (!p) return;
+    p.score += pts; this.updateScores(); this.popup(pi, pts);
+    if (this.online) Online.broadcastScores(pi, pts);
+  },
+  requestEnd() {
+    if (!this.authority) { if (!this.endSent) { this.endSent = true; Online.toHost({ t: "end", no: this.roundNo }); } return; }
+    this.endRequested = true;
+  },
+  /* quiz: points depend on the order of correct answers, so the authority ranks them */
+  quizAnswer(pi, choice) {
+    if (!this.authority) { Online.toHost({ t: "answer", pi, choice, no: this.roundNo }); return; }
+    if (this.state !== "round" || this.answers.some(a => a.p === pi)) return;
+    const correct = choice === this.round.correct;
+    this.answers.push({ p: pi, choice });
+    const pts = correct ? CONFIG.KAHOOT_POINTS[Math.min(this.correctCount++, 3)] : CONFIG.KAHOOT_WRONG;
+    if (this.online) Online.toAll({ t: "answers", a: this.answers });
+    this.award(pi, pts);
+    if (this.players.filter(p => !p.left).every(p => this.answers.some(a => a.p === p.idx))) this.requestEnd();
+  },
 
   /* ----- word selection: no reuse until all words were used ----- */
   nextWord() { if (!this.deck.length) this.deck = shuffle(WORDS.map((_, i) => i)); return WORDS[this.deck.pop()]; },
@@ -570,12 +648,14 @@ const E = {
   },
 
   /* ----- game flow ----- */
-  startGame() {
+  /* list: [{name, id?, bot?}] – in online games the same list (same order) is used on every phone */
+  startGame(list) {
     Sound.ensure(); Speech.load();
     this.game = null;                       // set after layout so layout() doesn't touch an uninitialised game
-    this.players = [];
-    for (let i = 0; i < this.numPlayers; i++) this.players.push({ ...PLAYER_DEFS[i], idx: i, slot: SLOT_ORDER[i], score: 0 });
-    this.deck = []; this.roundNo = 0; this.round = null; this.paused = false; this.confetti = [];
+    list = list || Array.from({ length: this.numPlayers }, (_, i) => ({ name: PLAYER_DEFS[i].name }));
+    this.players = list.map((x, i) => ({ ...PLAYER_DEFS[i], name: x.name || PLAYER_DEFS[i].name, id: x.id, bot: !!x.bot, idx: i, slot: SLOT_ORDER[i], score: 0, left: false }));
+    this.deck = []; this.roundNo = 0; this.round = null; this.paused = false; this.confetti = []; this.answers = [];
+    fx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
     selectUi();                             // apply theme classes to the HTML chrome
     this.layout();
     this.game = GAMES[this.gameId];
@@ -583,31 +663,40 @@ const E = {
     showScreen(null); $("#hud").classList.add("show");
     this.state = "countdown"; this.countdown = 3.999; this.lastCount = 4;
   },
-  startRound() {
-    this.roundNo++; this.round = this.buildRound(); this.timeLeft = CONFIG.ROUND_TIME; this.endRequested = false;
+  startRound(no, round) {
+    this.roundNo = no || this.roundNo + 1; this.round = round || this.buildRound();
+    this.timeLeft = CONFIG.ROUND_TIME; this.endRequested = false; this.endSent = false;
+    this.answers = []; this.correctCount = 0;
     this.state = "round"; this.lastTick = Math.ceil(this.timeLeft);
+    if (this.online && this.isHost) { Online.toAll({ t: "round", no: this.roundNo, round: this.round }); Bots.startRound(); }
     this.game.startRound(this, this.round);
     Speech.german(this.round.de);
   },
   endRound() {
+    if (this.state !== "round") return;
     this.state = "reveal"; this.revealLeft = CONFIG.REVEAL_TIME;
+    if (this.online && this.isHost) Online.toAll({ t: "reveal", no: this.roundNo });
     this.game.endRound(this);
     Sound.play("reveal"); setTimeout(() => { if (this.state === "reveal") Speech.english(this.round.en); }, 250);
   },
   finish() {
+    if (this.online && this.isHost) Online.toAll({ t: "over", s: this.players.map(p => p.score) });
     this.state = "over"; $("#hud").classList.remove("show"); Speech.stop();
     showScoreboard(); Sound.play("win"); this.spawnConfetti();
   },
   pause(on) {
     if (!["countdown", "round", "reveal"].includes(this.state)) return;
-    this.paused = on; showScreen(on ? "pause" : null);
+    this.showingPause = on; showScreen(on ? "pause" : null);
+    this.paused = on && !this.online;       // online games keep running for the others
     if (on) Speech.stop();
   },
   toMenu() {
-    this.state = "menu"; this.paused = false; this.game = null; this.players = []; this.confetti = [];
+    Online.leave();
+    this.state = "menu"; this.paused = false; this.showingPause = false; this.online = false; this.isHost = false;
+    this.game = null; this.players = []; this.confetti = [];
     $("#hud").classList.remove("show"); Speech.stop(); fx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
     document.body.classList.toggle("dark", this.theme.dark);
-    this.buildBackground(); showScreen("menu");
+    this.layout(); refreshMenu(); showScreen("menu");
   },
 
   /* ----- per-frame update ----- */
@@ -618,17 +707,20 @@ const E = {
       if (n !== this.lastCount) {
         this.lastCount = n;
         if (n > 0) { showCountdown(String(n)); Sound.play("count"); }
-        else { showCountdown("Go!"); Sound.play("go"); this.startRound(); }
+        else { showCountdown("Go!"); Sound.play("go"); if (this.authority) this.startRound(); }
       }
     } else if (this.state === "round") {
-      this.timeLeft -= dt;
+      this.timeLeft = Math.max(0, this.timeLeft - dt);
       const sec = Math.ceil(this.timeLeft);
       if (sec !== this.lastTick) { this.lastTick = sec; if (sec <= 5 && sec > 0) Sound.play("tick"); }
       this.game.update(dt);
-      if (this.endRequested || this.timeLeft <= 0) { this.timeLeft = Math.max(0, this.timeLeft); this.endRound(); }
+      if (this.authority) {
+        if (this.online) Bots.update(dt);
+        if (this.endRequested || this.timeLeft <= 0) this.endRound();
+      }
     } else if (this.state === "reveal") {
       this.revealLeft -= dt; this.game.update(dt);
-      if (this.revealLeft <= 0) { if (this.roundNo >= CONFIG.ROUNDS) this.finish(); else this.startRound(); }
+      if (this.revealLeft <= 0 && this.authority) { if (this.roundNo >= CONFIG.ROUNDS) this.finish(); else this.startRound(); }
     }
   },
 
@@ -644,10 +736,10 @@ const E = {
     }
     this.renderConfetti();
   },
-  /* control-zone panels in each player's corner */
+  /* control-zone panels of the players on this device */
   drawZones(g) {
     for (const p of this.players) {
-      const z = p.zone; g.save(); z.apply(g);
+      const z = p.zone; if (!z) continue; g.save(); z.apply(g);
       roundRectPath(g, 6, 6, z.w - 12, z.h - 12, 26);
       g.fillStyle = this.theme.zone; g.fill();
       g.lineWidth = this.themeId === "cartoon" ? 3 : 2; g.strokeStyle = alpha(p.color, this.theme.dark ? .8 : .55);
@@ -655,32 +747,49 @@ const E = {
       g.stroke(); g.restore();
     }
   },
-  /* German word + round info, shown at the bottom (normal) and top (rotated 180°) */
-  drawPlates(g) {
+  /* German word + round info. Corners: bottom (normal) and top (rotated 180°). Phone: one plate at the top. */
+  plateRect() {
     const { W, H, zw } = this, inset = (this.game.plateInset || 0) + 10;
+    if (this.personal) {
+      const compact = this.arena.h < 380, h = compact ? 76 : (this.online ? 140 : 112);
+      return { w: clamp(W - 24, 220, 460), h, compact, spots: [[W / 2, inset + h / 2, 0]] };
+    }
     const free = W - 2 * zw - 20, w = clamp(free, 220, 460), h = 112;
-    const spots = free >= 200 ? [[W / 2, H - inset - h / 2, 0], [W / 2, inset + h / 2, Math.PI]] : [[W / 2, H / 2, 0]];
-    const r = this.round, T = this.theme;
+    return { w, h, compact: false, spots: free >= 200 ? [[W / 2, H - inset - h / 2, 0], [W / 2, inset + h / 2, Math.PI]] : [[W / 2, H / 2, 0]] };
+  },
+  drawPlates(g) {
+    const { w, h, compact, spots } = this.plateRect();
+    const r = this.round, T = this.theme, sub = T.dark ? "#98989D" : "#6E6E73";
     for (const [x, y, rot] of spots) {
       g.save(); g.translate(x, y); g.rotate(rot);
       roundRectPath(g, -w / 2, -h / 2, w, h, 24); g.fillStyle = T.plate; g.fill();
       if (this.themeId === "cartoon") { g.lineWidth = 3; g.strokeStyle = "#1C1C1E"; g.stroke(); }
       else if (T.dark) { g.save(); g.shadowColor = "#0A84FF"; g.shadowBlur = 14; g.lineWidth = 2; g.strokeStyle = "rgba(10,132,255,.8)"; g.stroke(); g.restore(); }
       else { g.lineWidth = 1; g.strokeStyle = "rgba(0,0,0,.12)"; g.stroke(); }
-      const sub = T.dark ? "#98989D" : "#6E6E73";
+      const top = compact ? -h / 2 + 34 : -h / 2 + 42;          // y of the main line
       if (!r || this.state === "countdown") {
-        drawText(g, "Get ready", 0, -8, { size: 38, color: T.text });
-        drawText(g, `${this.players.length === 1 ? "Solo" : this.players.length + " players"} · ${CONFIG.ROUNDS} rounds`, 0, 34, { size: 20, weight: 500, color: sub });
+        drawText(g, "Get ready", 0, top, { size: compact ? 30 : 38, color: T.text });
+        if (!compact) drawText(g, `${this.online ? "Online · " + this.players.length + " players" : this.players.length === 1 ? "Solo" : this.players.length + " players"} · ${CONFIG.ROUNDS} rounds`, 0, top + 40, { size: 20, weight: 500, color: sub });
       } else if (this.state === "reveal") {
-        drawText(g, r.de, 0, -24, { size: 26, weight: 600, color: sub, maxW: w - 40 });
-        drawText(g, "= " + r.en, 0, 18, { size: 40, color: "#34C759", maxW: w - 40 });
+        if (compact) drawText(g, r.de + " = " + r.en, 0, top, { size: 30, color: "#34C759", maxW: w - 30 });
+        else { drawText(g, r.de, 0, top - 12, { size: 24, weight: 600, color: sub, maxW: w - 40 });
+          drawText(g, "= " + r.en, 0, top + 24, { size: 38, color: "#34C759", maxW: w - 40 }); }
       } else {
-        drawText(g, r.de, 0, -14, { size: 44, color: T.text, maxW: w - 40, min: 24 });
-        drawText(g, `Round ${this.roundNo} / ${CONFIG.ROUNDS}`, -w / 2 + 70, 34, { size: 18, weight: 600, color: sub });
-        // timer capsule
-        const bw = w - 170, bx = -w / 2 + 140, frac = clamp(this.timeLeft / CONFIG.ROUND_TIME, 0, 1);
-        roundRectPath(g, bx, 29, bw, 10, 5); g.fillStyle = T.dark ? "rgba(255,255,255,.12)" : "rgba(0,0,0,.08)"; g.fill();
-        roundRectPath(g, bx, 29, Math.max(10, bw * frac), 10, 5); g.fillStyle = this.timeLeft <= 5 ? "#FF3B30" : (T.dark ? "#0A84FF" : "#007AFF"); g.fill();
+        drawText(g, r.de, 0, top - (compact ? 2 : 6), { size: compact ? 34 : 44, color: T.text, maxW: w - 40, min: 24 });
+        const by = compact ? h / 2 - 20 : top + 38;
+        if (!compact) drawText(g, `Round ${this.roundNo} / ${CONFIG.ROUNDS}`, -w / 2 + 70, by + 5, { size: 18, weight: 600, color: sub });
+        const bx = compact ? -w / 2 + 24 : -w / 2 + 140, bw = compact ? w - 48 : w - 170, frac = clamp(this.timeLeft / CONFIG.ROUND_TIME, 0, 1);
+        roundRectPath(g, bx, by, bw, 10, 5); g.fillStyle = T.dark ? "rgba(255,255,255,.12)" : "rgba(0,0,0,.08)"; g.fill();
+        roundRectPath(g, bx, by, Math.max(10, bw * frac), 10, 5); g.fillStyle = this.timeLeft <= 5 ? "#FF3B30" : (T.dark ? "#0A84FF" : "#007AFF"); g.fill();
+      }
+      if (this.online && !compact) {                             // everyone's live score
+        const n = this.players.length, cw = Math.min(110, (w - 24) / n), y0 = h / 2 - 20;
+        this.players.forEach((p, i) => {
+          const cx = -cw * n / 2 + cw * (i + .5);
+          g.beginPath(); g.arc(cx - cw / 2 + 16, y0, 11, 0, TAU); g.fillStyle = p.color; g.fill();
+          drawText(g, p.symbol, cx - cw / 2 + 16, y0 + 1, { size: 12, color: textOn(p.color) });
+          drawText(g, String(p.score), cx + 10, y0, { size: 18, color: p.left ? sub : T.text, maxW: cw - 36, min: 12 });
+        });
       }
       g.restore();
     }
@@ -704,14 +813,16 @@ const E = {
     if (!this.confetti.length) g.clearRect(0, 0, this.W, this.H);
   },
 };
+function ordinal(n) { return n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"); }
 
 /* ============================== 7. MINI GAME: GOLF ============================== */
 /* Slingshot: drag back from the ball, release to shoot at the floating word bubbles. */
 const Golf = {
-  id: "golf", unit: "pts", MAX_DRAG: 150, BALL_R: 13,
+  id: "golf", unit: "pts", BALL_R: 13,
+  get MAX_DRAG() { return clamp(Math.min(this.E.W, this.E.H) * 0.3, 90, 150); },
   init(E) {
     this.E = E; this.bubbles = []; this.parts = [];
-    this.balls = E.players.map(p => ({ p: p.idx, x: 0, y: 0, vx: 0, vy: 0, state: "tee", wait: 0, aim: null }));
+    this.balls = E.localPlayers.map(p => ({ p: p.idx, x: 0, y: 0, vx: 0, vy: 0, state: "tee", wait: 0, aim: null }));
     this.layout();
   },
   /* tee position in the player's control area (local coordinates → screen) */
@@ -723,11 +834,14 @@ const Golf = {
   resetBall(b) { const t = this.tee(b.p); b.x = t.x; b.y = t.y; b.vx = b.vy = 0; b.state = "tee"; },
   startRound(E, round) {
     for (const b of this.balls) if (b.state !== "tee") this.resetBall(b);
-    const { W, H, zw } = E, R = clamp(Math.min(W, H) * 0.095, 46, 78);
+    const { W, H, zw, arena } = E, R = E.personal ? clamp(Math.min(W, arena.h) * 0.11, 40, 78) : clamp(Math.min(W, H) * 0.095, 46, 78);
+    const top = E.personal ? Math.min(arena.h * 0.45, E.plateRect().h + 20 + R) : H * 0.3;
+    const bottom = E.personal ? Math.max(top, arena.h - R - 8) : H * 0.7;
+    const xmin = E.personal ? R : Math.max(R, zw * 0.7), xmax = E.personal ? W - R : Math.min(W - R, W - zw * 0.7);
     this.bubbles = [];
     round.options.forEach((word, i) => {
       let x, y, tries = 0;
-      do { x = rand(Math.max(R, zw * 0.7), Math.min(W - R, W - zw * 0.7)); y = rand(H * 0.3, H * 0.7); tries++; }
+      do { x = rand(xmin, xmax); y = rand(top, bottom); tries++; }
       while (tries < 80 && this.bubbles.some(o => Math.hypot(o.x - x, o.y - y) < o.r + R + 10));
       const a = rand(0, TAU), sp = rand(35, 65);
       this.bubbles.push({ i, word, x, y, r: R, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, alive: true, phase: rand(0, TAU), pop: 0 });
@@ -737,7 +851,7 @@ const Golf = {
     const E = this.E;
     if (ev.type === "down") {
       if (ev.player < 0 || !E.canPlay()) return;
-      const b = this.balls[ev.player]; if (b.state !== "tee" || b.aim) return;   // one ball per player
+      const b = this.balls.find(o => o.p === ev.player); if (!b || b.state !== "tee" || b.aim) return;   // one ball per player
       b.aim = { id: ev.id, x: ev.x, y: ev.y };
     } else {
       const b = this.balls.find(o => o.aim && o.aim.id === ev.id); if (!b) return;
@@ -754,13 +868,13 @@ const Golf = {
   burst(x, y, color) { for (let i = 0; i < 16; i++) { const a = rand(0, TAU), s = rand(80, 260); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.6, c: color }); } },
   update(dt) {
     const E = this.E, { W, H } = E;
-    // bubbles float and bounce off walls, active control zones and each other
+    // bubbles float and bounce off walls, control zones and each other
     for (const u of this.bubbles) {
       if (!u.alive) { u.pop += dt; continue; }
       u.x += u.vx * dt; u.y += u.vy * dt;
       if (u.x < u.r) { u.x = u.r; u.vx = Math.abs(u.vx); } if (u.x > W - u.r) { u.x = W - u.r; u.vx = -Math.abs(u.vx); }
       if (u.y < u.r) { u.y = u.r; u.vy = Math.abs(u.vy); } if (u.y > H - u.r) { u.y = H - u.r; u.vy = -Math.abs(u.vy); }
-      for (const p of E.players) { const n = circleRect(u, u.r, p.zone); if (n) reflect(u, n.nx, n.ny, 1); }
+      for (const p of E.players) { if (!p.zone) continue; const n = circleRect(u, u.r, p.zone); if (n) reflect(u, n.nx, n.ny, 1); }
     }
     for (let i = 0; i < this.bubbles.length; i++) for (let j = i + 1; j < this.bubbles.length; j++) {
       const a = this.bubbles[i], b = this.bubbles[j]; if (a.alive && b.alive) collideCircles(a, b, a.r, b.r, 1);
@@ -783,7 +897,7 @@ const Golf = {
           if (u.i === E.round.correct) { u.hitCorrect = true; E.award(b.p, CONFIG.GOLF_RIGHT); E.requestEnd(); }
           else E.award(b.p, CONFIG.GOLF_WRONG);
           b.state = "wait"; b.wait = 0.25; b.vx = b.vy = 0;
-        } else { const n = { x: b.x, y: b.y }; collideCircles(u, b, u.r, r, 0.9); }   // during reveal just bounce
+        } else collideCircles(u, b, u.r, r, 0.9);   // during reveal just bounce
         break;
       }
     }
@@ -807,7 +921,8 @@ const Golf = {
       g.save(); if (reveal && !isCorrect) g.globalAlpha = 0.3;
       shapeCircle(g, u.x, u.y, r, T.neutral, {});
       if (reveal && isCorrect) { g.lineWidth = 6; g.strokeStyle = "#34C759"; g.beginPath(); g.arc(u.x, u.y, r + 8 + Math.sin(t * 8) * 3, 0, TAU); g.stroke(); }
-      dualText(g, u.word, u.x, u.y, r, T.onFill(T.neutral));
+      if (E.personal) drawText(g, u.word, u.x, u.y, { size: Math.round(clamp(r * 0.42, 18, 30)), color: T.onFill(T.neutral), maxW: r * 1.7, min: 14 });
+      else dualText(g, u.word, u.x, u.y, r, T.onFill(T.neutral));
       g.restore();
     }
     // tees, clubs, aim lines, power bars
@@ -818,7 +933,7 @@ const Golf = {
       g.lineWidth = 2; g.setLineDash([4, 5]); g.strokeStyle = alpha(p.color, .8); g.stroke(); g.setLineDash([]);
       // power bar (vertical, right of the tee)
       let power = 0; if (b.aim) power = Math.min(Math.hypot(b.x - b.aim.x, b.y - b.aim.y), this.MAX_DRAG) / this.MAX_DRAG;
-      const bx = tl.x + 56, by = tl.y - 44, bh = 88;
+      const bh = Math.min(88, z.ctrl.h + 10), bx = tl.x + 56, by = tl.y - bh / 2;
       roundRectPath(g, bx, by, 14, bh, 7); g.fillStyle = T.dark ? "rgba(255,255,255,.12)" : "rgba(0,0,0,.1)"; g.fill();
       if (power > 0) { roundRectPath(g, bx, by + bh * (1 - power), 14, bh * power, 7); g.fillStyle = p.color; g.fill(); }
       if (!b.aim) {                                   // resting club next to the tee
@@ -848,20 +963,29 @@ const Golf = {
 };
 
 /* ============================== 8. MINI GAME: QUIZ ("Kahoot") ============================== */
-/* Four colour buttons per corner; one answer per player per round; speed bonus by order. */
+/* Four colour buttons per player; one answer per player per round; speed bonus by order. */
 const Kahoot = {
   id: "kahoot", unit: "pts",
-  init(E) { this.E = E; this.choice = E.players.map(() => -1); this.answers = []; this.correctCount = 0; this.flash = E.players.map(() => [0, 0, 0, 0]); },
-  startRound(E) { this.choice = E.players.map(() => -1); this.answers = []; this.correctCount = 0; },
-  /* 2×2 answer buttons in a player's control area (local coordinates) */
+  init(E) { this.E = E; this.choice = E.players.map(() => -1); this.flash = E.players.map(() => [0, 0, 0, 0]); },
+  startRound(E) { this.choice = E.players.map(() => -1); },
+  /* answer buttons in a player's control area (local coordinates): 2×2, or 4 in a row on wide, low areas */
   buttons(z) {
-    const c = z.ctrl, gap = 10, w = (c.w - gap) / 2, h = (c.h - gap) / 2;
+    const c = z.ctrl, gap = 10;
+    if (c.w > c.h * 3.2) { const w = (c.w - 3 * gap) / 4; return [0, 1, 2, 3].map(i => ({ x: c.x + i * (w + gap), y: c.y, w, h: c.h })); }
+    const w = (c.w - gap) / 2, h = (c.h - gap) / 2;
     return [0, 1, 2, 3].map(i => ({ x: c.x + (i % 2) * (w + gap), y: c.y + ((i / 2) | 0) * (h + gap), w, h }));
   },
-  /* centre bubbles: one row across the middle band */
+  /* centre bubbles: a row across the middle band, or a 2×2 grid in a narrow phone arena */
   bubblePos(i) {
-    const { W, H, zh } = this.E, r = clamp(Math.min((H - 2 * zh) / 2 - 6, W * 0.085), 40, 82);
-    return { x: W * (0.2 + 0.2 * i), y: H / 2 + Math.sin(this.E.time * 1.6 + i) * 4, r };
+    const E = this.E, { W, H, zh } = E, bob = Math.sin(E.time * 1.6 + i) * 4;
+    if (E.personal) {
+      const top = E.plateRect().h + 20, bottom = E.arena.h - 8, ah = Math.max(80, bottom - top);
+      if (W > ah * 2.2) { const r = clamp(Math.min(ah / 2 - 6, W * 0.09), 30, 82); return { x: W * (0.2 + 0.2 * i), y: top + ah / 2 + bob, r }; }
+      const cw = W / 2, chh = ah / 2, r = clamp(Math.min(cw, chh) * 0.42, 30, 82);
+      return { x: cw * (0.5 + (i % 2)), y: top + chh * (0.5 + ((i / 2) | 0)) + bob, r };
+    }
+    const r = clamp(Math.min((H - 2 * zh) / 2 - 6, W * 0.085), 40, 82);
+    return { x: W * (0.2 + 0.2 * i), y: H / 2 + bob, r };
   },
   onInput(ev) {
     const E = this.E;
@@ -871,11 +995,7 @@ const Kahoot = {
     const i = this.buttons(z).findIndex(b => l.x >= b.x && l.x <= b.x + b.w && l.y >= b.y && l.y <= b.y + b.h);
     if (i < 0) return;
     this.choice[pi] = i; this.flash[pi][i] = 1; Sound.play("lock");
-    const correct = i === E.round.correct;
-    const pts = correct ? CONFIG.KAHOOT_POINTS[Math.min(this.correctCount++, 3)] : CONFIG.KAHOOT_WRONG;
-    this.answers.push({ p: pi, choice: i });
-    E.award(pi, pts);
-    if (this.choice.every(c => c >= 0)) E.requestEnd();                // everyone answered
+    E.quizAnswer(pi, i);                                               // the engine ranks answers (also online)
   },
   update(dt) { for (const f of this.flash) for (let i = 0; i < 4; i++) f[i] = Math.max(0, f[i] - dt * 3); },
   render(g) {
@@ -886,19 +1006,21 @@ const Kahoot = {
       g.save(); if (reveal && !ok) g.globalAlpha = 0.3;
       shapeCircle(g, b.x, b.y, b.r, col, {});
       if (reveal && ok) { g.lineWidth = 6; g.strokeStyle = T.dark ? "#FFFFFF" : "#1C1C1E"; g.beginPath(); g.arc(b.x, b.y, b.r + 9 + Math.sin(E.time * 8) * 3, 0, TAU); g.stroke(); }
-      dualText(g, word, b.x, b.y, b.r, T.onFill(col));
+      if (E.personal) drawText(g, word, b.x, b.y, { size: Math.round(clamp(b.r * 0.42, 16, 30)), color: T.onFill(col), maxW: b.r * 1.6, min: 12 });
+      else dualText(g, word, b.x, b.y, b.r, T.onFill(col));
       drawText(g, ANSWER_SHAPES[i], b.x - b.r * .78, b.y, { size: 18, color: T.onFill(col) });
       g.restore();
       // badges of players who picked this answer, in answer order
-      this.answers.filter(a => a.choice === i).forEach((a, k) => {
+      E.answers.filter(a => a.choice === i).forEach((a, k) => {
         const p = E.players[a.p], ang = -Math.PI / 2 + (k - 1.5) * 0.55, bx = b.x + Math.cos(ang) * (b.r + 2), by = b.y + Math.sin(ang) * (b.r + 2);
         g.beginPath(); g.arc(bx, by, 15, 0, TAU); g.fillStyle = p.color; g.fill(); g.lineWidth = 2.5; g.strokeStyle = T.dark ? "#000" : "#fff"; g.stroke();
         drawText(g, p.symbol, bx, by + 1, { size: 15, color: textOn(p.color) });
       });
     });
-    // per-player answer buttons (rotated toward the player)
+    // answer buttons of the players on this device (rotated toward each player)
     for (const p of E.players) {
-      const z = p.zone, ch = this.choice[p.idx]; g.save(); z.apply(g);
+      const z = p.zone; if (!z) continue;
+      const ch = this.choice[p.idx]; g.save(); z.apply(g);
       this.buttons(z).forEach((b, i) => {
         const col = ANSWER_COLORS[i], locked = ch >= 0, mine = ch === i, ok = r && i === r.correct;
         g.save();
@@ -908,8 +1030,8 @@ const Kahoot = {
         shapeRound(g, b.x, b.y, b.w, b.h, 16, col, { lw: 3 });
         const tc = T.onFill(col);
         drawText(g, ANSWER_SHAPES[i], b.x + 22, b.y + b.h / 2, { size: 22, color: tc });
-        if (r) drawText(g, r.options[i], b.x + b.w / 2 + 12, b.y + b.h / 2, { size: 24, color: tc, maxW: b.w - 56, min: 14 });
-        if (mine) { drawText(g, "🔒", b.x + b.w - 16, b.y + 16, { size: 16 }); }
+        if (r) drawText(g, r.options[i], b.x + b.w / 2 + 12, b.y + b.h / 2, { size: 24, color: tc, maxW: b.w - 56, min: 13 });
+        if (mine) { g.lineWidth = 4; g.strokeStyle = T.dark ? "#FFFFFF" : "#1C1C1E"; roundRectPath(g, b.x + 2, b.y + 2, b.w - 4, b.h - 4, 14); g.stroke(); }
         if (reveal && ok) { g.lineWidth = 5; g.strokeStyle = T.dark ? "#FFFFFF" : "#1C1C1E"; roundRectPath(g, b.x - 4, b.y - 4, b.w + 8, b.h + 8, 19); g.stroke(); }
         g.restore();
       });
@@ -921,28 +1043,42 @@ const Kahoot = {
 };
 
 /* ============================== 9. MINI GAME: CAR RUMBLE ============================== */
-/* Joystick per corner, arcade car physics, crash into the wall with the right word. */
+/* Joystick per player, arcade car physics, crash into the wall with the right word. */
 const Cars = {
   id: "cars", unit: "points", WALL: 44, CAR_R: 17, plateInset: 50,
   init(E) {
     this.E = E; this.smoke = []; this.walls = [];
-    this.cars = E.players.map(p => ({ p: p.idx, x: 0, y: 0, a: 0, vx: 0, vy: 0, dead: 0, won: false, stick: { id: null, x: 0, y: 0 } }));
+    this.cars = E.localPlayers.map(p => ({ p: p.idx, x: 0, y: 0, a: 0, vx: 0, vy: 0, dead: 0, won: false, stick: { id: null, x: 0, y: 0 } }));
     this.layout(); this.cars.forEach(c => this.respawn(c));
   },
   layout() {
-    const { W, H, zw, zh } = this.E, T = this.WALL;
-    /* target segments: the middle of each edge between the corner zones */
-    this.seg = {
-      top: { x: zw + 8, y: 0, w: W - 2 * zw - 16, h: T, rot: Math.PI },
-      bottom: { x: zw + 8, y: H - T, w: W - 2 * zw - 16, h: T, rot: 0 },
-      left: { x: 0, y: zh + 8, w: T, h: H - 2 * zh - 16, rot: Math.PI / 2 },
-      right: { x: W - T, y: zh + 8, w: T, h: H - 2 * zh - 16, rot: -Math.PI / 2 },
-    };
-    for (const c of this.cars || []) { c.x = clamp(c.x, 20, W - 20); c.y = clamp(c.y, 20, H - 20); }
+    const E = this.E, { W, H, zw, zh } = E, T = this.WALL;
+    if (E.personal) {                         // phone: arena above the control bar, targets in the middle of each side
+      const A = E.arena;
+      this.bounds = { x: 0, y: 0, w: W, h: A.h };
+      this.seg = {
+        top: { x: W * 0.2, y: 0, w: W * 0.6, h: T, rot: 0 },
+        bottom: { x: W * 0.2, y: A.h - T, w: W * 0.6, h: T, rot: 0 },
+        left: { x: 0, y: A.h * 0.25, w: T, h: A.h * 0.5, rot: Math.PI / 2 },
+        right: { x: W - T, y: A.h * 0.25, w: T, h: A.h * 0.5, rot: -Math.PI / 2 },
+      };
+    } else {                                  // shared screen: the middle of each edge between the corner zones
+      this.bounds = { x: 0, y: 0, w: W, h: H };
+      this.seg = {
+        top: { x: zw + 8, y: 0, w: W - 2 * zw - 16, h: T, rot: Math.PI },
+        bottom: { x: zw + 8, y: H - T, w: W - 2 * zw - 16, h: T, rot: 0 },
+        left: { x: 0, y: zh + 8, w: T, h: H - 2 * zh - 16, rot: Math.PI / 2 },
+        right: { x: W - T, y: zh + 8, w: T, h: H - 2 * zh - 16, rot: -Math.PI / 2 },
+      };
+    }
+    const B = this.bounds;
+    for (const c of this.cars || []) { c.x = clamp(c.x, 20, B.w - 20); c.y = clamp(c.y, 20, B.h - 20); }
   },
-  /* start position: just outside the inner corner of the player's zone, facing the centre */
+  /* start position: just outside the inner corner of the player's zone (phone: centre-bottom), facing the centre */
   start(pi) {
-    const E = this.E, z = E.players[pi].zone, left = z.cx < E.W / 2, top = z.cy < E.H / 2;
+    const E = this.E, z = E.players[pi].zone;
+    if (E.personal) { const B = this.bounds; return { x: B.w / 2, y: B.h - this.WALL - 50, a: -Math.PI / 2 }; }
+    const left = z.cx < E.W / 2, top = z.cy < E.H / 2;
     const x = left ? z.x + z.w + 40 : z.x - 40, y = top ? z.y + z.h + 30 : z.y - 30;
     return { x, y, a: Math.atan2(E.H / 2 - y, E.W / 2 - x) };
   },
@@ -954,9 +1090,8 @@ const Cars = {
   },
   joyBase(z) { const c = z.ctrl; return { lx: c.x + c.w / 2, ly: c.y + c.h / 2, R: clamp(Math.min(c.h, c.w) * 0.42, 44, 80) }; },
   onInput(ev) {
-    const E = this.E;
     if (ev.type === "down") {
-      if (ev.player < 0) return; const c = this.cars[ev.player]; if (c.stick.id !== null) return;
+      if (ev.player < 0) return; const c = this.cars.find(o => o.p === ev.player); if (!c || c.stick.id !== null) return;
       c.stick.id = ev.id; this.moveStick(c, ev);
     } else {
       const c = this.cars.find(o => o.stick.id === ev.id); if (!c) return;
@@ -971,7 +1106,7 @@ const Cars = {
     c.stick.x = dx / jb.R; c.stick.y = dy / jb.R;
   },
   update(dt) {
-    const E = this.E, { W, H } = E, R = this.CAR_R, playing = E.state === "round";
+    const E = this.E, B = this.bounds, W = B.w, H = B.h, R = this.CAR_R, playing = E.state === "round";
     for (const w of this.walls) w.flash = Math.max(0, w.flash - dt);
     for (const c of this.cars) {
       if (c.dead > 0) { c.dead -= dt; if (c.dead <= 0) this.respawn(c); continue; }
@@ -1007,7 +1142,7 @@ const Cars = {
           else { wall.active = false; wall.flash = 1; c.dead = 1; E.award(c.p, CONFIG.CAR_WRONG); this.boom(c); }
         }
       }
-      for (const p of E.players) { const n = circleRect(c, R, p.zone); if (n) reflect(c, n.nx, n.ny, .4); }
+      for (const p of E.players) { if (!p.zone) continue; const n = circleRect(c, R, p.zone); if (n) reflect(c, n.nx, n.ny, .4); }
     }
     // car-car bumps
     for (let i = 0; i < this.cars.length; i++) for (let j = i + 1; j < this.cars.length; j++) {
@@ -1065,7 +1200,231 @@ const Cars = {
 
 const GAMES = { golf: Golf, kahoot: Kahoot, cars: Cars };
 
-/* ============================== 10. UI WIRING & BOOT ============================== */
+/* ============================== 10. ONLINE PLAY & BOTS ============================== */
+/* Phones connect through Supabase Realtime (the same Supabase project as the EEasy app).
+   No database tables are needed: "broadcast" sends small messages, "presence" shows who is in a room.
+   Only friends who know the 4-letter room code (or get the invite link) can join.
+   The host's phone runs the rules (rounds, timer, scores) and tells the others; each phone plays
+   its own arena and sends its hits to the host. Add ?net=local to the URL to test with browser tabs. */
+
+/* Transport: open a channel → { send(payload), track(meta), leave() }, calls onMsg(payload) and onSync(members) */
+const Net = {
+  client: null, local: /[?&]net=local/.test(location.search),
+  available() {
+    if (this.local) return true;
+    if (this.client) return true;
+    const cfg = window.APP_CONFIG || {};
+    if (!window.supabase || !cfg.supabaseUrl || !cfg.supabaseAnonKey) return false;
+    try { this.client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { realtime: { params: { eventsPerSecond: 20 } } }); } catch (e) { return false; }
+    return true;
+  },
+  open(name, key, onMsg, onSync) {
+    if (this.local) return this.openLocal(name, key, onMsg, onSync);
+    const ch = this.client.channel("wordparty-" + name, { config: { broadcast: { self: false }, presence: { key } } });
+    let meta = null, ready = false;
+    ch.on("broadcast", { event: "m" }, ({ payload }) => onMsg(payload));
+    ch.on("presence", { event: "sync" }, () => onSync(Object.values(ch.presenceState()).map(a => a[0]).filter(Boolean)));
+    ch.subscribe(status => {
+      if (status === "SUBSCRIBED") { ready = true; if (meta) ch.track(meta); }
+      else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") Online.error("Could not connect. Check your internet connection.");
+    });
+    return {
+      send: p => ch.send({ type: "broadcast", event: "m", payload: p }),
+      track: m => { meta = m; if (ready) ch.track(m); },
+      leave: () => { try { this.client.removeChannel(ch); } catch (e) {} },
+    };
+  },
+  /* same API with BroadcastChannel (other tabs of this browser) – for testing without internet */
+  openLocal(name, key, onMsg, onSync) {
+    const bc = new BroadcastChannel("wordparty-" + name), peers = {}; let meta = null;
+    const sync = () => onSync(Object.values(peers).filter(p => Date.now() - p.seen < 3500).map(p => p.meta).concat(meta ? [meta] : []));
+    bc.onmessage = e => {
+      const d = e.data;
+      if (d.k === "m") onMsg(d.p);
+      else if (d.k === "hello") { const isNew = !peers[d.key]; peers[d.key] = { meta: d.meta, seen: Date.now() }; if (isNew) { sync(); if (meta) bc.postMessage({ k: "hello", key, meta }); } }
+      else if (d.k === "bye") { delete peers[d.key]; sync(); }
+    };
+    const timer = setInterval(() => {
+      if (meta) bc.postMessage({ k: "hello", key, meta });
+      for (const k in peers) if (Date.now() - peers[k].seen > 3500) { delete peers[k]; sync(); }
+    }, 1000);
+    return {
+      send: p => bc.postMessage({ k: "m", p }),
+      track: m => { meta = m; bc.postMessage({ k: "hello", key, meta }); sync(); },
+      leave: () => { clearInterval(timer); bc.postMessage({ k: "bye", key }); bc.close(); },
+    };
+  },
+};
+
+
+const Online = {
+  myId: Math.random().toString(36).slice(2, 10),
+  mode: null,                  // "room" while in a friends' room
+  room: null, roomName: "", members: [], hostId: null,
+  waitStart: 0, uiTimer: 0, started: false, expected: null, hostSeen: 0, code: "",
+
+  name() { const n = ($("#onlineName").value || "").trim().slice(0, 16); return n || "Player"; },
+  error(msg) { $("#onStatus").textContent = msg; },
+  show(title, sub) { $("#onTitle").textContent = title; $("#onSub").textContent = sub || ""; $("#onCode").textContent = ""; $("#onInvite").style.display = "none"; $("#onStatus").innerHTML = ""; $("#onList").innerHTML = ""; $("#onJoin").style.display = "none"; this.buttons(false, false); showScreen("online"); },
+  buttons(start, bot) { $("#onStart").style.display = start ? "" : "none"; $("#onBot").style.display = bot ? "" : "none"; },
+  check() { if (Net.available()) return true; $("#onlineNote").textContent = "Online play needs an internet connection. Playing on this device still works."; return false; },
+
+  tickWait() {
+    if (this.started) return;
+    const waited = (performance.now() - this.waitStart) / 1000, left = Math.max(0, Math.ceil(CONFIG.BOT_WAIT - waited));
+    const alone = this.members.length < 2;
+    if (alone && this.isHostRoom) {
+      const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, "0");
+      $("#onStatus").innerHTML = `<span class="spin"></span>Waiting for friends… If nobody joins, a bot plays with you in ${mm}:${ss}`;
+      if (left <= 0) this.playWithBot();
+    }
+  },
+  /* no friend joined (or the host wants to): play against a bot */
+  playWithBot() { if (!this.started && this.room && this.isHostRoom) this.hostStart(true); },
+
+  /* ---- rooms with a code (friends only) ---- */
+  needName() {
+    if (($("#onlineName").value || "").trim()) return false;
+    $("#onlineNote").textContent = "Type your name first, so your friends know who you are.";
+    $("#onlineName").focus(); return true;
+  },
+  hostRoom() {
+    if (!this.check() || this.needName()) return;
+    this.reset(); this.mode = "room"; localStorage.setItem("wp_name", this.name());
+    const code = Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[(Math.random() * 24) | 0]).join("");
+    this.show("Your room", `${gameName(E.gameId)} · give your friends this code`);
+    $("#onCode").textContent = code; this.code = code; $("#onInvite").style.display = "";
+    this.waitStart = performance.now(); this.uiTimer = setInterval(() => this.tickWait(), 250);
+    this.enterRoom("r" + code, true);
+    this.buttons(true, true);
+  },
+  joinShow() {
+    if (!this.check()) return;
+    this.reset(); this.mode = "room"; localStorage.setItem("wp_name", this.name());
+    this.show("Join a room", "Type the code from your friend's screen.");
+    $("#onJoin").style.display = ""; $("#joinName").value = this.name() === "Player" ? "" : this.name();
+    setTimeout(() => ($("#joinName").value ? $("#joinCode") : $("#joinName")).focus(), 50);
+  },
+  join() {
+    const nm = ($("#joinName").value || "").trim(); if (nm) { $("#onlineName").value = nm; localStorage.setItem("wp_name", nm); }
+    const code = ($("#joinCode").value || "").trim().toUpperCase().replace(/[^A-Z]/g, "");
+    if (!nm && !($("#onlineName").value || "").trim()) { this.error("Type your name first."); $("#joinName").focus(); return; }
+    if (code.length !== 4) { this.error("The code has 4 letters."); return; }
+    $("#onJoin").style.display = "none"; $("#onCode").textContent = code;
+    $("#onStatus").innerHTML = `<span class="spin"></span>Connecting…`;
+    this.enterRoom("r" + code, false);
+    setTimeout(() => { if (this.room && !this.started && !this.hostId) this.error("No room with this code. Check the letters and try again."); }, 7000);
+  },
+
+  /* ---- inside a room ---- */
+  enterRoom(name, host, expected) {
+    this.roomName = name; this.isHostRoom = host; this.expected = expected || null; this.hostId = host ? this.myId : null;
+    this.room = Net.open(name, this.myId, p => this.onRoomMsg(p), list => this.onRoomSync(list));
+    this.room.track({ id: this.myId, name: this.name(), host, since: Date.now() });
+  },
+  onRoomSync(list) {
+    this.members = list.slice().sort((a, b) => (b.host - a.host) || a.since - b.since);
+    const h = list.find(m => m.host); if (h) { this.hostId = h.id; this.hostSeen = performance.now(); }
+    if (!this.started) {
+      $("#onList").innerHTML = this.members.slice(0, 4).map((m, i) => `<div class="member"><div class="badge" style="background:${PLAYER_DEFS[i].color};color:${textOn(PLAYER_DEFS[i].color)}">${PLAYER_DEFS[i].symbol}</div>${esc(m.name)}${m.id === this.myId ? " (you)" : ""}${m.host ? " · host" : ""}</div>`).join("");
+      if (!this.isHostRoom && this.hostId && this.mode === "room") $("#onStatus").innerHTML = `<span class="spin"></span>Waiting for the host to start…`;
+      if (this.isHostRoom && this.mode === "room" && this.members.length >= 2) $("#onStatus").textContent = "Everyone in? Tap Start.";
+    } else if (E.online) {
+      // someone left during the game
+      for (const p of E.players) if (!p.bot && p.id && !list.some(m => m.id === p.id) && !p.left) { p.left = true; p.name += " (left)"; E.updateScores(); }
+      if (!E.isHost && this.hostId && !list.some(m => m.id === this.hostId)) {
+        setTimeout(() => { if (E.online && !this.members.some(m => m.id === this.hostId) && E.state !== "over") { toast("The host left the game."); E.toMenu(); } }, 4000);
+      }
+    }
+  },
+  /* host: start the game for everyone in the room (adds a bot if alone) */
+  hostStart(forceBot) {
+    if (!this.isHostRoom || !this.room) return;
+    const list = this.members.slice(0, 4).map(m => ({ id: m.id, name: m.name }));
+    if (!list.some(m => m.id === this.myId)) list.unshift({ id: this.myId, name: this.name() });
+    if (list.length < 2 || forceBot && list.length < 4) list.push({ name: BOT_NAMES[list.length - 1] + " (bot)", bot: true });
+    this.started = true; clearInterval(this.uiTimer);
+    this.toAll({ t: "start", game: E.gameId, players: list });
+    E.online = true; E.isHost = true; E.me = list.findIndex(m => m.id === this.myId);
+    E.startGame(list);
+  },
+  again() {                                // "Play again" after an online game
+    if (E.isHost && this.room) { this.started = false; this.hostStart(false); }
+    else if (E.isHost) { const me = E.players[E.me]; E.startGame(E.players.map(p => ({ id: p.id, name: p.name, bot: p.bot }))); E.me = me.idx; }
+    else { $("#winSub").textContent = "Waiting for the host to start the next game…"; }
+  },
+  /* share a link that opens this game with the room code filled in */
+  async invite() {
+    const url = location.origin + location.pathname + "?room=" + this.code + (Net.local ? "&net=local" : "");
+    const text = `Play Word Party with me! Room code: ${this.code}`;
+    try { if (navigator.share) { await navigator.share({ title: "Word Party", text, url }); return; } } catch (e) { return; }
+    try { await navigator.clipboard.writeText(text + " " + url); toast("Invite link copied. Paste it in a chat."); } catch (e) { toast("Room code: " + this.code); }
+  },
+  toHost(msg) { if (this.room) this.room.send({ ...msg, to: "host", from: this.myId }); },
+  toAll(msg) { if (this.room) this.room.send({ ...msg, from: this.myId }); },
+  broadcastScores(pi, pts) { this.toAll({ t: "scores", s: E.players.map(p => p.score), pop: [pi, pts] }); },
+
+  onRoomMsg(m) {
+    if (m.to === "host") {                 // messages for the host
+      if (!E.online || !E.isHost) return;
+      if (m.no !== E.roundNo) return;      // stale message from an earlier round
+      if (m.t === "award") E.award(m.pi, m.pts);
+      else if (m.t === "end") E.requestEnd();
+      else if (m.t === "answer") E.quizAnswer(m.pi, m.choice);
+      return;
+    }
+    if (m.from !== this.hostId && m.t !== "start") return;
+    switch (m.t) {                         // messages from the host
+      case "start": {
+        if (m.from !== this.hostId && this.hostId) return;
+        this.started = true; clearInterval(this.uiTimer);
+        E.gameId = m.game; E.online = true; E.isHost = false; E.me = m.players.findIndex(p => p.id === this.myId);
+        if (E.me < 0) { toast("The room is full."); E.toMenu(); return; }
+        E.startGame(m.players); break;
+      }
+      case "round": if (E.online && E.game) { E.state = "countdown"; E.startRound(m.no, m.round); } break;
+      case "answers": E.answers = m.a; break;
+      case "scores":
+        m.s.forEach((v, i) => { if (E.players[i]) E.players[i].score = v; }); E.updateScores();
+        if (m.pop && E.players[m.pop[0]] && E.players[m.pop[0]].zone) E.popup(m.pop[0], m.pop[1]);
+        break;
+      case "reveal": if (E.state === "round") E.endRound(); break;
+      case "over": m.s.forEach((v, i) => { if (E.players[i]) E.players[i].score = v; }); if (E.state !== "over") E.finish(); break;
+    }
+  },
+  reset() { this.leave(); this.mode = null; this.started = false; this.members = []; this.hostId = null; },
+  leave() {
+    clearInterval(this.uiTimer);
+    if (this.room) { this.room.leave(); this.room = null; }
+    this.isHostRoom = false;
+  },
+};
+function gameName(id) { return ({ golf: "Golf", kahoot: "Quiz", cars: "Car Rumble" })[id]; }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+
+/* Bots: computer players that the host runs. They answer after a few seconds and are right most of the time. */
+const Bots = {
+  startRound() { for (const p of E.players) if (p.bot) p.next = rand(3, 8); },
+  update(dt) {
+    for (const p of E.players) {
+      if (!p.bot || E.state !== "round") continue;
+      p.next -= dt; if (p.next > 0) continue;
+      const right = Math.random() < 0.6;
+      if (E.gameId === "kahoot") {
+        if (E.answers.some(a => a.p === p.idx)) { p.next = 99; continue; }
+        const wrong = [0, 1, 2, 3].filter(i => i !== E.round.correct);
+        E.quizAnswer(p.idx, right ? E.round.correct : wrong[(Math.random() * 3) | 0]); p.next = 99;
+      } else {
+        const golf = E.gameId === "golf";
+        if (right) { E.award(p.idx, golf ? CONFIG.GOLF_RIGHT : CONFIG.CAR_RIGHT); E.requestEnd(); }
+        else E.award(p.idx, golf ? CONFIG.GOLF_WRONG : CONFIG.CAR_WRONG);
+        p.next = rand(2.5, 5);
+      }
+    }
+  },
+};
+
+/* ============================== 11. UI WIRING & BOOT ============================== */
 function showScreen(id) { $$(".screen").forEach(s => s.classList.toggle("show", s.id === id)); }
 function showCountdown(txt) {
   const s = $("#countdown"), n = $("#cdNum"); s.classList.add("show"); n.textContent = txt;
@@ -1080,23 +1439,27 @@ function showScoreboard() {
   const banner = $("#winBanner"), sub = $("#winSub");
   if (E.players.length === 1) {                    // solo: personal best
     const prev = localStorage.getItem(bestKey()), best = prev === null ? null : Number(prev);
-    if (best === null || top > best) { localStorage.setItem(bestKey(), top); banner.textContent = best === null ? "🏁 First record set!" : "🏆 New personal best!"; sub.textContent = best === null ? "Play again to beat it." : `Previous best: ${fmtScore(best)}`; }
+    if (best === null || top > best) { localStorage.setItem(bestKey(), top); banner.textContent = best === null ? "First record set!" : "New personal best!"; sub.textContent = best === null ? "Play again to beat it." : `Previous best: ${fmtScore(best)}`; }
     else { banner.textContent = "Well played!"; sub.textContent = `Personal best: ${fmtScore(best)}`; }
   } else if (winners.length > 1) {
-    const names = winners.map(p => p.name); banner.textContent = "🤝 Draw between " + names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+    const names = winners.map(p => p.name); banner.textContent = "Draw between " + names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
     sub.textContent = `Everyone at the top has ${fmtScore(top)}.`;
-  } else { banner.textContent = `🏆 ${winners[0].name} wins!`; sub.textContent = `${CONFIG.ROUNDS} rounds of ${({ golf: "Golf", kahoot: "Quiz", cars: "Car Rumble" })[E.gameId]}`; }
+  } else {
+    const w = winners[0];
+    banner.textContent = E.online && w.idx === E.me ? "You win!" : `${w.name} wins!`;
+    sub.textContent = `${CONFIG.ROUNDS} rounds of ${gameName(E.gameId)}${E.online ? " · online" : ""}`;
+  }
   let pos = 0, last = null;
   $("#rankList").innerHTML = ranked.map((p, i) => {
     if (p.score !== last) { pos = i + 1; last = p.score; }
     return `<div class="rank ${p.score === top ? "win" : ""}"><div class="pos">${pos}</div>
       <div class="badge" style="background:${p.color};color:${textOn(p.color)}">${p.symbol}</div>
-      <div class="nm">${p.name}</div><div class="pts">${fmtScore(p.score)}</div></div>`;
+      <div class="nm">${esc(p.name)}${E.online && p.idx === E.me ? " (you)" : ""}</div><div class="pts">${fmtScore(p.score)}</div></div>`;
   }).join("");
   showScreen("scoreboard");
 }
 function refreshMuteUi() {
-  $$('[data-act="mute"]').forEach(b => { if (b.classList.contains("icon-btn")) b.textContent = Sound.muted ? "🔇" : "🔊"; });
+  $$('[data-act="mute"]').forEach(b => { if (b.classList.contains("icon-btn")) b.innerHTML = Sound.muted ? ICONS.muted : ICONS.speaker; });
   $$(".muteLabel").forEach(l => l.textContent = Sound.muted ? "Sound off" : "Sound on");
 }
 function toggleFullscreen() {
@@ -1109,18 +1472,24 @@ function toggleFullscreen() {
     else toast("Fullscreen is not available here. Tip: add the page to your home screen.");
   } catch (e) { toast("Fullscreen is not available here."); }
 }
-function buildPlayerPick() {
-  $("#playerPick").innerHTML = [1, 2, 3, 4].map(n => `<button class="choice players-btn" data-players="${n}">${n}
-    <span class="syms">${PLAYER_DEFS.slice(0, n).map(p => `<span style="color:${p.color === "#FFCC00" ? "#E0B000" : p.color}">${p.symbol}</span>`).join("")}</span></button>`).join("");
-  const best = localStorage.getItem(bestKey());
-  $("#soloNote").textContent = "Solo: beat your personal best" + (best !== null ? ` (${fmtScore(Number(best))})` : "") + ".";
+function refreshMenu() {
+  $("#gameSel").value = E.gameId; $("#gameDesc").textContent = GAME_INFO[E.gameId];
+  const n = +$("#countSel").value, best = localStorage.getItem(bestKey());
+  $("#soloNote").textContent = n === 1 ? "Solo: beat your personal best" + (best !== null ? ` (${fmtScore(Number(best))})` : "") + "."
+    : "Put the device flat on the table. Everyone sits at a corner.";
+  if (!$("#onlineName").value) $("#onlineName").value = localStorage.getItem("wp_name") || eeasyUsername() || "";
 }
-function selectUi() {
-  $$("#gamePick .choice").forEach(b => b.classList.toggle("sel", b.dataset.game === E.gameId));
-  $$("#themePick button").forEach(b => b.classList.toggle("sel", b.dataset.theme === E.themeId));
-  document.body.classList.remove("cartoon", "realistic", "neon"); document.body.classList.add(E.themeId);
-  document.body.classList.toggle("dark", E.theme.dark);
+/* use the EEasy username if the person is signed in to the app on this device */
+function eeasyUsername() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (/^sb-.*-auth-token$/.test(k)) { const u = JSON.parse(localStorage.getItem(k)).user; return (u && u.user_metadata && u.user_metadata.username) || ""; }
+    }
+  } catch (e) {}
+  return "";
 }
+function selectUi() { document.body.classList.toggle("dark", E.theme.dark); }
 
 /* Button handling (with a guard against very fast repeated taps) */
 let lastAct = 0;
@@ -1128,24 +1497,32 @@ document.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
   const now = performance.now(); if (now - lastAct < 250) return; lastAct = now;
   Sound.ensure();
-  if (t.dataset.game) { E.gameId = t.dataset.game; localStorage.setItem("wp_game", E.gameId); selectUi(); E.buildBackground(); Sound.play("tap"); return; }
-  if (t.dataset.theme) { E.themeId = t.dataset.theme; localStorage.setItem("wp_theme", E.themeId); selectUi(); E.buildBackground(); Sound.play("tap"); return; }
-  if (t.dataset.players) { E.numPlayers = +t.dataset.players; Sound.play("tap"); E.startGame(); return; }
   switch (t.dataset.act) {
     case "mute": Sound.muted = !Sound.muted; localStorage.setItem("wp_muted", Sound.muted ? "1" : "0"); if (Sound.muted) Speech.stop(); refreshMuteUi(); Sound.play("tap"); break;
     case "fullscreen": toggleFullscreen(); break;
-    case "toPlayers": buildPlayerPick(); showScreen("players"); Sound.play("tap"); break;
+    case "playLocal": E.numPlayers = +$("#countSel").value; E.online = false; E.isHost = false; Sound.play("tap"); E.startGame(); break;
+    case "invite": Online.invite(); break;
     case "toMenu": E.toMenu(); Sound.play("tap"); break;
     case "pause": E.pause(true); Sound.play("tap"); break;
     case "resume": E.pause(false); Sound.play("tap"); break;
     case "replay": if (E.round && E.state === "round") Speech.german(E.round.de); break;
-    case "again": fx.clearRect(0, 0, fxCanvas.width, fxCanvas.height); E.startGame(); break;
+    case "again": fx.clearRect(0, 0, fxCanvas.width, fxCanvas.height); if (E.online) Online.again(); else E.startGame(E.players.length ? E.players.map(p => ({ name: p.name })) : null); break;
+    case "hostRoom": Sound.play("tap"); Online.hostRoom(); break;
+    case "joinShow": Sound.play("tap"); Online.joinShow(); break;
+    case "join": Online.join(); break;
+    case "hostStart": Online.hostStart(false); break;
+    case "botNow": Online.playWithBot(); break;
+    case "leaveOnline": Online.reset(); E.toMenu(); break;
   }
 });
+$("#joinCode").addEventListener("keydown", e => { if (e.key === "Enter") Online.join(); });
+$("#gameSel").addEventListener("change", e => { E.gameId = e.target.value; localStorage.setItem("wp_game", E.gameId); E.buildBackground(); refreshMenu(); });
+$("#countSel").addEventListener("change", refreshMenu);
+$("#onlineName").addEventListener("change", e => localStorage.setItem("wp_name", e.target.value.trim()));
 
 /* Multi-touch input: every pointer is tracked by id and routed to the active mini game */
 function pointer(type, e) {
-  if (!E.game || !["countdown", "round", "reveal"].includes(E.state) || E.paused) return;
+  if (!E.game || !["countdown", "round", "reveal"].includes(E.state) || E.paused || E.showingPause) return;
   e.preventDefault();
   const ev = { type, id: e.pointerId, x: e.clientX, y: e.clientY, player: type === "down" ? E.zoneAt(e.clientX, e.clientY) : -1 };
   if (type === "down") try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
@@ -1157,15 +1534,16 @@ canvas.addEventListener("pointerup", e => pointer("up", e));
 canvas.addEventListener("pointercancel", e => pointer("cancel", e));
 canvas.addEventListener("lostpointercapture", e => pointer("cancel", e));
 
-/* Block scrolling, zooming, text selection and the context menu */
-["contextmenu", "selectstart", "dragstart", "gesturestart", "gesturechange"].forEach(t => document.addEventListener(t, e => e.preventDefault()));
-document.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
+/* Block scrolling, zooming, text selection and the context menu (but keep text fields and scrolling menus usable) */
+const isField = t => t && t.closest && t.closest("input,textarea");
+["contextmenu", "selectstart", "dragstart", "gesturestart", "gesturechange"].forEach(t => document.addEventListener(t, e => { if (!isField(e.target)) e.preventDefault(); }));
+document.addEventListener("touchmove", e => { if (!(e.target.closest && e.target.closest(".sheet"))) e.preventDefault(); }, { passive: false });
 document.addEventListener("dblclick", e => e.preventDefault());
 document.addEventListener("wheel", e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 
-/* Pause automatically when the tab is hidden */
-document.addEventListener("visibilitychange", () => { if (document.hidden && !E.paused) E.pause(true); });
-document.addEventListener("keydown", e => { if (e.key === "Escape" || e.key === "p") E.pause(!E.paused); });
+/* Pause automatically when the tab is hidden (online games keep running for the others) */
+document.addEventListener("visibilitychange", () => { if (document.hidden && !E.paused && !E.online) E.pause(true); });
+document.addEventListener("keydown", e => { if (isField(e.target)) return; if (e.key === "Escape" || e.key === "p") E.pause(!E.showingPause); });
 
 /* Resize (debounced background rebuild) */
 let resizeT = 0;
@@ -1181,8 +1559,13 @@ function frame(ts) {
 }
 
 /* Boot */
-Speech.init(); selectUi(); refreshMuteUi(); E.layout(); requestAnimationFrame(frame);
-window.WordParty = { E, GAMES, WORDS, CONFIG };   // handy for debugging / extending
+Speech.init(); selectUi(); refreshMuteUi(); refreshMenu(); E.layout(); requestAnimationFrame(frame);
+/* an invite link (?room=CODE) opens the join screen with the code filled in */
+(function () {
+  const m = /[?&]room=([A-Za-z]{4})/.exec(location.search);
+  if (m) { Online.joinShow(); $("#joinCode").value = m[1].toUpperCase(); }
+})();
+window.WordParty = { E, GAMES, WORDS, CONFIG, Online, Bots };   // handy for debugging / extending
 </script>
 </body>
 </html>
