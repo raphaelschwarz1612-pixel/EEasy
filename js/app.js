@@ -565,12 +565,17 @@
     mystery: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="14" fill="#C8B79A"/>' +
       '<rect x="14" y="14" width="34" height="26" rx="2" fill="#fff" transform="rotate(-4 31 27)"/><rect x="70" y="40" width="36" height="28" rx="2" fill="#FFF3C4" transform="rotate(3 88 54)"/>' +
       '<path d="M31 18 Q 60 60 88 44" fill="none" stroke="#D70015" stroke-width="2"/><circle cx="31" cy="18" r="3.5" fill="#D70015"/><circle cx="88" cy="44" r="3.5" fill="#D70015"/>' +
-      '<circle cx="62" cy="30" r="11" fill="none" stroke="#1C1C1E" stroke-width="4"/><path d="M70 38 l10 10" stroke="#1C1C1E" stroke-width="5" stroke-linecap="round"/></svg>'
+      '<circle cx="62" cy="30" r="11" fill="none" stroke="#1C1C1E" stroke-width="4"/><path d="M70 38 l10 10" stroke="#1C1C1E" stroke-width="5" stroke-linecap="round"/></svg>',
+    dungeon: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="14" fill="#2B2A38"/><rect y="46" width="120" height="34" fill="#4B4A5C"/>' +
+      '<path d="M44 46V26a16 16 0 0 1 32 0v20z" fill="#7A4A22"/><circle cx="60" cy="34" r="5" fill="none" stroke="#7FDBFF" stroke-width="2"/>' +
+      '<rect x="18" y="58" width="22" height="14" rx="3" fill="#7A4A8C"/><rect x="18" y="62" width="22" height="2.5" fill="#F2C14E"/>' +
+      '<circle cx="92" cy="54" r="8" fill="#ECE6D6"/><rect x="86" y="61" width="12" height="11" rx="3" fill="#ECE6D6"/><circle cx="89" cy="53" r="2" fill="#2C2C3A"/><circle cx="95" cy="53" r="2" fill="#2C2C3A"/>' +
+      '<path d="M104 30l-12 12" stroke="#C9CED6" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="18" r="4" fill="#FF9F0A"/></svg>'
   };
 
   /* Party tab: one tile per game, a tap starts that game straight away */
   function renderParty() {
-    const games = [['golf', 'Golf'], ['sling', 'Slingshot'], ['kahoot', 'Quiz'], ['cars', 'Car Rumble'], ['mystery', 'Mystery Files']];
+    const games = [['golf', 'Golf'], ['sling', 'Slingshot'], ['kahoot', 'Quiz'], ['cars', 'Car Rumble'], ['mystery', 'Mystery Files'], ['dungeon', 'Dungeon Explorer']];
     return '<div class="game-tiles">' + games.map(function (g) {
       return '<button class="game-tile" data-action="open-game" data-game="' + g[0] + '">' +
         '<span class="game-art">' + GAME_ART[g[0]] + '</span><span class="game-name">' + g[1] + '</span></button>';
@@ -612,7 +617,7 @@
     'open-game': function (el) {
       const g = el && el.dataset.game;
       // games with their own folder in games/; the others are Word Party games in game/
-      const own = { mystery: 'games/mystery-files/' };
+      const own = { mystery: 'games/mystery-files/', dungeon: 'games/dungeon-explorer/' };
       window.location.href = own[g] || ('game/' + (g ? '?game=' + g : ''));
     }
   };

@@ -25,6 +25,7 @@ Topics: Travel, School & Uni, Work & Jobs, Tech & Social Media, Health & Sport, 
 | `js/config.js` | Your Supabase keys go here |
 | `game/index.html` | Word Party party game (one self-contained file) |
 | `games/mystery-files/` | Mystery Files detective game (`cases.js` = the stories, `game.js` = the game) |
+| `games/dungeon-explorer/` | Dungeon Explorer RPG (5 dungeon worlds, uses the word list, XP, coins and each user's progress) |
 | `supabase/setup.sql` | Creates the database table (run once) |
 
 Until you add Supabase keys, the app runs in **demo mode**: it works, but progress is only saved on that one device and there are no accounts.
