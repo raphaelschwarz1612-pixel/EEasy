@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2E8FD0">
+<title>Lost Island · EEasy</title>
+<link rel="icon" href="../../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<canvas id="game" aria-label="Lost Island game world"></canvas>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div class="hud-left">
+    <div class="card stats">
+      <div class="lvl-row"><span class="lvl" id="lvl">Level 1</span><div class="bar xp"><i id="xpbar"></i></div></div>
+      <div class="stat-row"><span class="ico" data-icon="heart"></span><div class="bar hp"><i id="hpbar"></i></div><span class="num" id="hpnum">100</span></div>
+      <div class="stat-row"><span class="ico" data-icon="bolt"></span><div class="bar en"><i id="enbar"></i></div><span class="num" id="ennum">100</span></div>
+    </div>
+    <button class="card quest" id="questCard" aria-label="Open the journal">
+      <span class="quest-ch" id="questCh">Chapter 1 · The Crash</span>
+      <span class="quest-goal" id="questGoal"></span>
+    </button>
+  </div>
+  <div class="hud-right">
+    <div class="card coins"><span class="coin"></span><span id="coins">0</span></div>
+    <button class="icon-btn" data-open="inventory" aria-label="Inventory (I)"><span data-icon="bag"></span></button>
+    <button class="icon-btn" data-open="craft" aria-label="Crafting (C)"><span data-icon="hammer"></span></button>
+    <button class="icon-btn" data-open="journal" aria-label="Journal and map (J)"><span data-icon="map"></span></button>
+    <button class="icon-btn" data-open="menu" aria-label="Menu (Esc)"><span data-icon="menu"></span></button>
+  </div>
+  <div id="prompt" class="prompt hidden"></div>
+</div>
+
+<!-- touch controls -->
+<div id="touch" class="hidden">
+  <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div></div>
+  <button id="actBtn" aria-label="Action"><span data-icon="hand"></span><b id="actLabel"></b></button>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<!-- dialog with characters -->
+<div id="dialog" class="dialog hidden" role="dialog" aria-live="polite">
+  <div class="dlg-head"><span class="dlg-name" id="dlgName"></span><span class="dlg-role" id="dlgRole"></span></div>
+  <p class="dlg-text" id="dlgText"></p>
+  <div class="dlg-foot"><button class="btn primary" id="dlgNext">Continue</button></div>
+</div>
+
+<!-- full-screen sheets -->
+<div id="screen" class="screen hidden"><div class="sheet" id="sheet"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="../../js/config.js?v=12"></script>
+<script src="../../js/vocab.js?v=12"></script>
+<script src="../../js/store.js?v=12"></script>
+<script src="data.js?v=1"></script>
+<script src="world.js?v=1"></script>
+<script src="game.js?v=1"></script>
+</body>
+</html>

@@ -97,3 +97,9 @@ Each word in `js/vocab.js` is one line:
 
 Keep the word exactly as written inside the example sentence, so the quiz can turn it into a gap.
 To add a new topic, add it to `window.TOPICS` and add a matching list in `RAW` with the same `id`.
+
+## Lost Island (adventure game)
+
+`games/lost-island/` is a single-player adventure (6 chapters) that opens from the Party tab. It reuses `js/config.js`, `js/vocab.js` and `js/store.js`:
+XP and coins go to the signed-in user's progress row (`progress.xp`, `progress.coins`), word results to `progress.wordStats`, and the game save to `progress.games.lostIsland`.
+Guests (not signed in) are saved in this browser only. Files: `data.js` (story, island words, puzzles), `world.js` (map and drawing), `game.js` (logic, learning engine, UI).
