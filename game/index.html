@@ -320,8 +320,8 @@ const ICONS = {
   pause: ICON('<path d="M9 5v14M15 5v14"/>'),
 };
 const GAME_INFO = {
-  golf: "Touch the ring around your ball to aim, hold to charge, let go to hit. Over 60 % power the ball flies in a high lob. Bounce off a wall first for a trickshot (+200).",
-  sling: "Pull back from your slingshot and let go. The fast stone bounces off up to 2 walls. 3 stones per round. Hit from far away for a sniper bonus (+50).",
+  golf: "Pull back and let go to hit. The further you pull, the harder the hit. Over 60 % power the ball flies in a high lob. Bounce off a wall first for a trickshot (+200).",
+  sling: "Touch to aim, hold to charge, let go to shoot. The fast stone bounces off up to 2 walls. 3 stones per round. Hit from far away for a sniper bonus (+50).",
   kahoot: "Tap the right answer. The faster you are, the more points you get.",
   cars: "Steer your car with the joystick and crash into the wall with the right word.",
 };
@@ -854,7 +854,8 @@ const GOLF = {
   LOB_BOUNCES: 2,               // small bounces after a lob lands
   LAND_RADIUS: 36,              // px – the landing circle that can hit a bubble
   LOB_POWER: 0.6,               // power above this is a lob
-  CHARGE_TIME: 1.4,             // s to charge from 0 to 100 %
+  CHARGE_TIME: 1.4,             // s the bot takes to charge from 0 to 100 %
+  PULL: 130,                    // px of pull-back for 100 % power (people pull back and let go)
   REST_TIME: 0.8,               // s a resting ball waits before it returns to the tee
   AIM_RING: 58,                 // px – radius of the aim ring around the ball
   BALL_R: 13,
@@ -954,7 +955,7 @@ const Golf = {
   },
 
   /* ---------- input: aim ring + hold to charge ---------- */
-  power(b) { return b.aim ? clamp((this.E.time - b.aim.t0) / GOLF.CHARGE_TIME, 0, 1) : 0; },
+  power(b) { return !b.aim ? 0 : b.aim.pull != null ? b.aim.pull : clamp((this.E.time - b.aim.t0) / GOLF.CHARGE_TIME, 0, 1); },
   onInput(ev) {
     const E = this.E;
     if (ev.type === "down") {
@@ -963,7 +964,7 @@ const Golf = {
       let b = this.balls.find(o => o.p === ev.player);
       if (!b) b = this.balls.find(o => o.state === "tee" && !E.players[o.p].bot && Math.hypot(ev.x - o.x, ev.y - o.y) < GOLF.AIM_RING + 28);
       if (!b || b.state !== "tee" || b.aim) return;                  // one ball per player
-      b.aim = { id: ev.id, t0: E.time }; b.dir = b.dir || this.homeDir(b.p); this.aimAt(b, ev);
+      b.aim = { id: ev.id, sx: ev.x, sy: ev.y, pull: 0 }; b.dir = b.dir || this.homeDir(b.p);
     } else {
       const b = this.balls.find(o => o.aim && o.aim.id === ev.id && !o.ai); if (!b) return;
       this.aimAt(b, ev);
@@ -1020,7 +1021,8 @@ const Golf = {
     for (let q = 0.62; q <= 1.001; q += 0.02) { const L = this.lobPlan(q), err = Math.abs(L.D - d); if (err < best.err) best = { power: q, time: L.T, err }; }
     return best;
   },
-  aimAt(b, ev) { const dx = ev.x - b.x, dy = ev.y - b.y, d = Math.hypot(dx, dy); if (d > 14) b.dir = { x: dx / d, y: dy / d }; },
+  /* pull back: the ball goes the opposite way of the drag, a longer drag is a harder hit */
+  aimAt(b, ev) { const dx = b.aim.sx - ev.x, dy = b.aim.sy - ev.y, d = Math.hypot(dx, dy); if (d > 14) b.dir = { x: dx / d, y: dy / d }; b.aim.pull = clamp(d / GOLF.PULL, 0, 1); },
   shoot(b, power) {
     const d = b.dir; b.swingAt = { x: b.x, y: b.y }; b.wall = false; b.noHit = false; b.trail = []; b.swing = 1; b.shotPower = power;
     if (power <= GOLF.LOB_POWER) {
@@ -1313,6 +1315,8 @@ const SLING = {
   STONE_R: 8,
   AMMO: 3,                      // stones per player per round
   RELOAD: 0.35,                 // s between two shots
+  CHARGE: 1.0,                  // s of holding for a full-power shot
+  AIM_RING: 58,
   SNIPER_DIST: 420,             // px of flight for the sniper bonus
   LIFE: 2.5,                    // s before a stone falls down
 };
@@ -1361,9 +1365,9 @@ const Sling = {
     if (ev.type === "down") {
       if (!E.canPlay()) return;
       let s = this.slings.find(o => o.p === ev.player && !E.players[o.p].bot);
-      if (!s) s = this.slings.find(o => !E.players[o.p].bot && E.isLocal(E.players[o.p]) && (() => { const q = this.pouch(o.p); return Math.hypot(ev.x - q.x, ev.y - q.y) < 70; })());
+      if (!s) s = this.slings.find(o => !E.players[o.p].bot && E.isLocal(E.players[o.p]) && (() => { const q = this.pouch(o.p); return Math.hypot(ev.x - q.x, ev.y - q.y) < SLING.AIM_RING + 28; })());
       if (!s || s.pull || s.ammo <= 0 || s.reload > 0) return;
-      s.pull = { id: ev.id, d: 0, dir: this.forward(s.p) }; this.drag(s, ev);
+      s.pull = { id: ev.id, d: 0, dir: this.forward(s.p), t0: E.time }; this.drag(s, ev);
     } else {
       const s = this.slings.find(o => o.pull && o.pull.id === ev.id && !o.ai); if (!s) return;
       this.drag(s, ev);
@@ -1373,10 +1377,10 @@ const Sling = {
       }
     }
   },
-  /* the stone flies opposite to the pull, like a real slingshot */
+  /* aim: the stone flies toward your finger; holding charges the band (see update) */
   drag(s, ev) {
-    const o = this.pouch(s.p), dx = o.x - ev.x, dy = o.y - ev.y, d = Math.hypot(dx, dy);
-    s.pull.d = Math.min(d, SLING.MAX_PULL); if (d > 10) s.pull.dir = { x: dx / d, y: dy / d };
+    const o = this.pouch(s.p), dx = ev.x - o.x, dy = ev.y - o.y, d = Math.hypot(dx, dy);
+    if (d > 14) s.pull.dir = { x: dx / d, y: dy / d };
   },
   fire(s, dir, power) {
     const o = this.pouch(s.p), v = this.speed(power);
@@ -1434,7 +1438,10 @@ const Sling = {
     for (let i = 0; i < this.bubbles.length; i++) for (let j = i + 1; j < this.bubbles.length; j++) {
       const a = this.bubbles[i], b = this.bubbles[j]; if (a.alive && b.alive) collideCircles(a, b, a.r, b.r, 1);
     }
-    for (const s of this.slings) { s.reload = Math.max(0, s.reload - dt); s.kick = Math.max(0, s.kick - dt * 6); }
+    for (const s of this.slings) {
+      s.reload = Math.max(0, s.reload - dt); s.kick = Math.max(0, s.kick - dt * 6);
+      if (s.pull && s.pull.t0 != null) s.pull.d = clamp((E.time - s.pull.t0) / SLING.CHARGE, 0, 1) * SLING.MAX_PULL;   // hold to charge
+    }
     for (const st of this.stones) {
       // sub-steps so a fast stone can't jump over a bubble
       const n = Math.max(1, Math.ceil(Math.hypot(st.vx, st.vy) * dt / 10));
@@ -1516,6 +1523,11 @@ const Sling = {
     // wooden fork: handle behind the pouch, two prongs left and right
     const base = { x: o.x - f.x * 34, y: o.y - f.y * 34 }, fork = { x: o.x - f.x * 6, y: o.y - f.y * 6 };
     const L = { x: o.x + side.x * 26 + f.x * 10, y: o.y + side.y * 26 + f.y * 10 }, R = { x: o.x - side.x * 26 + f.x * 10, y: o.y - side.y * 26 + f.y * 10 };
+    if (!p.bot && s.ammo > 0) {                                       // aim ring: touch to aim
+      g.save(); g.strokeStyle = alpha(p.color, s.pull ? .9 : .45); g.lineWidth = 2; g.setLineDash([3, 7]);
+      g.beginPath(); g.arc(o.x, o.y, SLING.AIM_RING, 0, TAU); g.stroke(); g.setLineDash([]);
+      g.fillStyle = p.color; g.beginPath(); g.arc(o.x + dir.x * SLING.AIM_RING, o.y + dir.y * SLING.AIM_RING, s.pull ? 9 : 6, 0, TAU); g.fill(); g.restore();
+    }
     if (s.pull && s.pull.d > 4) {                                     // aim line in front of the slingshot
       const pts = this.aimPath(o, dir, pw);
       g.save(); g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 3; g.setLineDash([2, 9]); g.lineCap = "round";
