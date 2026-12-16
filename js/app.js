@@ -551,7 +551,7 @@
     golf: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="14" fill="#5E8D47"/><rect x="40" width="40" height="80" fill="#000" opacity=".05"/>' +
       '<circle cx="86" cy="30" r="15" fill="#F2F2F7"/><circle cx="34" cy="58" r="9" fill="#000" opacity=".25"/><circle cx="32" cy="55" r="8" fill="#fff"/>' +
       '<path d="M32 55 Q 55 10 86 30" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/><circle cx="86" cy="30" r="17" fill="none" stroke="#FF3B30" stroke-width="2.5"/></svg>',
-    sling: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="14" fill="#B59A73"/><circle cx="20" cy="18" r="3" fill="#8E8378"/><circle cx="98" cy="66" r="2.5" fill="#756B60"/>' +
+    sling: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="14" fill="#5E8D47"/><rect x="40" width="40" height="80" fill="#000" opacity=".05"/>' +
       '<path d="M44 74 L44 52 L32 36 M44 52 L56 36" fill="none" stroke="#6B4A2B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>' +
       '<path d="M32 36 L40 50 L56 36" fill="none" stroke="#007AFF" stroke-width="2.5"/><circle cx="40" cy="50" r="5" fill="#8E8378"/>' +
       '<path d="M58 30 L94 14" stroke="#fff" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/><circle cx="96" cy="20" r="13" fill="#F2F2F7"/></svg>',

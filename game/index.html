@@ -493,7 +493,7 @@ const THEMES = {
     },
     onFill: hex => textOn(hex),
     background(g, W, H, game) {
-      if (game === "golf") {                                 // procedural grass with mowing stripes
+      if (game === "golf" || game === "sling") {             // procedural grass with mowing stripes (Golf and Slingshot share the scenery)
         g.fillStyle = "#5E8D47"; g.fillRect(0, 0, W, H);
         for (let x = 0; x < W; x += 90) { g.fillStyle = (x / 90) % 2 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.04)"; g.fillRect(x, 0, 90, H); }
         const shades = ["#4F7B3A", "#6A9A50", "#577F41", "#78A85C", "#44702F"];
@@ -501,10 +501,6 @@ const THEMES = {
         for (const s of shades) { g.strokeStyle = s; g.beginPath();
           for (let i = 0; i < W * H / 260; i++) { const x = Math.random() * W, y = Math.random() * H, l = 3 + Math.random() * 5; g.moveTo(x, y); g.lineTo(x + rand(-2, 2), y - l); }
           g.stroke(); }
-      } else if (game === "sling") {                         // dry dirt field with pebbles
-        g.fillStyle = "#B59A73"; g.fillRect(0, 0, W, H);
-        for (let i = 0; i < W * H / 900; i++) { g.fillStyle = ["rgba(90,65,40,.10)", "rgba(255,240,210,.10)", "rgba(70,50,30,.08)"][i % 3]; g.beginPath(); g.arc(Math.random() * W, Math.random() * H, rand(6, 22), 0, TAU); g.fill(); }
-        for (let i = 0; i < W * H / 2600; i++) { g.fillStyle = ["#8E8378", "#A39787", "#756B60"][i % 3]; g.beginPath(); g.ellipse(Math.random() * W, Math.random() * H, rand(1.5, 4), rand(1, 3), rand(0, 3), 0, TAU); g.fill(); }
       } else if (game === "kahoot") {                        // wooden planks
         const ph = 88;
         for (let y = 0, i = 0; y < H; y += ph, i++) {
@@ -1464,7 +1460,7 @@ const Sling = {
     return true;
   },
   burst(x, y, color) { for (let i = 0; i < 16; i++) { const a = rand(0, TAU), s = rand(80, 240); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.6, c: color, r: 4 }); } },
-  chips(x, y) { for (let i = 0; i < 5; i++) { const a = rand(0, TAU), s = rand(60, 160); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.3, c: "#8E8378", r: 2 }); } },
+  chips(x, y) { for (let i = 0; i < 5; i++) { const a = rand(0, TAU), s = rand(60, 160); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.3, c: i % 2 ? "#6E9A4F" : "#4A7234", r: 2.5 }); } },
   /* aim line: straight, shows the first wall bounces; longer with more power */
   aimPath(o, dir, power) {
     const B = this.bounds(); let x = o.x, y = o.y, dx = dir.x, dy = dir.y, left = 140 + power * 260; const pts = [{ x, y }];
