@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1C2433">
+  <meta name="description" content="Last City: a survival adventure in English. Part of EEasy.">
+  <title>Last City · EEasy</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231C2433'/><path d='M14 84V52h14V36h12v48h8V28h16v56h8V46h14v38z' fill='%23FFD60A'/></svg>">
+  <link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <canvas id="game" aria-label="Last City game world"></canvas>
+
+  <div id="hud" hidden>
+    <div class="hud-top">
+      <div id="quest" class="panel quest" aria-live="polite"></div>
+      <div class="hud-right">
+        <div class="panel stats">
+          <div class="bar-row" title="Health"><span class="bar-ic hp-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><div class="bar"><i id="hp-fill"></i></div><span id="hp-num" class="num"></span></div>
+          <div class="bar-row" title="Energy"><span class="bar-ic en-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span><div class="bar"><i id="en-fill"></i></div><span id="en-num" class="num"></span></div>
+          <div class="chips"><span id="coins" class="chip coin"></span><span id="level" class="chip"></span><span class="chip focus" title="Focus: answer English questions correctly to fill it"><span>Focus</span><span id="focus" class="pips"></span></span></div>
+        </div>
+        <div class="hud-buttons">
+          <button id="btn-bag" class="icon-btn round" aria-label="Bag"></button>
+          <button id="btn-map" class="icon-btn round" aria-label="Map"></button>
+          <button id="btn-menu" class="icon-btn round" aria-label="Menu"></button>
+        </div>
+      </div>
+    </div>
+    <div id="warn" class="warn" hidden></div>
+    <div id="banner" class="banner"></div>
+    <div id="prompt" class="prompt" hidden></div>
+    <div id="joy-zone" class="joy-zone"></div>
+    <div id="joy" class="joy" hidden><div id="joy-knob" class="joy-knob"></div></div>
+    <div class="touch-buttons">
+      <button id="btn-act" class="act-btn" hidden></button>
+      <button id="btn-power" class="round-btn power" aria-label="Power attack"></button>
+      <button id="btn-attack" class="round-btn attack" aria-label="Attack"></button>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+  <div id="tip" class="tip" hidden></div>
+  <div id="modal-root" class="modal-root" hidden></div>
+  <div id="screen" class="screen" hidden></div>
+  <div id="fade" class="fade"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="../../js/config.js?v=12"></script>
+  <script src="../../js/vocab.js?v=12"></script>
+  <script src="../../js/store.js?v=12"></script>
+  <script src="data.js?v=1"></script>
+  <script src="core.js?v=1"></script>
+  <script src="world.js?v=1"></script>
+  <script src="render.js?v=1"></script>
+  <script src="ui.js?v=1"></script>
+</body>
+</html>

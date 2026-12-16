@@ -574,12 +574,17 @@
     island: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="14" fill="#2E8FD0"/><ellipse cx="60" cy="58" rx="44" ry="13" fill="#F3D7A0"/>' +
       '<path d="M58 58c-2-14 0-26 6-34" stroke="#9C6B3F" stroke-width="4" fill="none" stroke-linecap="round"/>' +
       '<path d="M64 24c-10-6-20-3-26 4M64 24c8-8 18-8 26-3M64 24c10 0 16 6 18 12M64 24c-9 3-13 9-13 16" stroke="#4FB257" stroke-width="5" fill="none" stroke-linecap="round"/>' +
-      '<circle cx="96" cy="18" r="7" fill="#FFD23F"/><path d="M14 66 q8 -4 16 0 M86 70 q8 -4 16 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>'
+      '<circle cx="96" cy="18" r="7" fill="#FFD23F"/><path d="M14 66 q8 -4 16 0 M86 70 q8 -4 16 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+    lastcity: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="14" fill="#F6B26B"/><circle cx="92" cy="22" r="10" fill="#FFE08A"/>' +
+      '<path d="M0 80V50h14V34h12v16h8V24h18v56zM56 80V40h14V28h16v20h10V36h24v44z" fill="#2C3E50"/>' +
+      '<g fill="#FFD60A"><rect x="18" y="40" width="4" height="5"/><rect x="40" y="32" width="4" height="5"/><rect x="74" y="36" width="4" height="5"/><rect x="104" y="46" width="4" height="5"/></g>' +
+      '<rect x="0" y="66" width="120" height="14" fill="#4A5160"/><circle cx="44" cy="60" r="6" fill="#9CCC65"/><rect x="39" y="65" width="10" height="9" rx="3" fill="#5E81AC"/>' +
+      '<circle cx="72" cy="60" r="6" fill="#E8B98D"/><rect x="67" y="65" width="10" height="9" rx="3" fill="#007AFF"/></svg>'
   };
 
   /* Party tab: one tile per game, a tap starts that game straight away */
   function renderParty() {
-    const games = [['golf', 'Golf'], ['sling', 'Slingshot'], ['kahoot', 'Quiz'], ['cars', 'Car Rumble'], ['mystery', 'Mystery Files'], ['dungeon', 'Dungeon Explorer'], ['island', 'Lost Island']];
+    const games = [['golf', 'Golf'], ['sling', 'Slingshot'], ['kahoot', 'Quiz'], ['cars', 'Car Rumble'], ['mystery', 'Mystery Files'], ['dungeon', 'Dungeon Explorer'], ['island', 'Lost Island'], ['lastcity', 'Last City']];
     return '<div class="game-tiles">' + games.map(function (g) {
       return '<button class="game-tile" data-action="open-game" data-game="' + g[0] + '">' +
         '<span class="game-art">' + GAME_ART[g[0]] + '</span><span class="game-name">' + g[1] + '</span></button>';
@@ -621,7 +626,7 @@
     'open-game': function (el) {
       const g = el && el.dataset.game;
       // games with their own folder in games/; the others are Word Party games in game/
-      const own = { mystery: 'games/mystery-files/', dungeon: 'games/dungeon-explorer/', island: 'games/lost-island/' };
+      const own = { mystery: 'games/mystery-files/', dungeon: 'games/dungeon-explorer/', island: 'games/lost-island/', lastcity: 'games/last-city/' };
       window.location.href = own[g] || ('game/' + (g ? '?game=' + g : ''));
     }
   };

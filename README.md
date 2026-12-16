@@ -9,6 +9,7 @@ It works on any phone, tablet or laptop in the browser. No app store needed.
 - **Word list**: search all 140 words in English or German
 - **Party game** (`game/index.html`): Word Party, a 1–4 player game on one screen (Golf, Quiz, Car Rumble) that works offline
 - **Mystery Files** (`games/mystery-files/`): a detective game with 5 cases. Inspect places, interview people, find contradictions on the evidence board and name the culprit. Uses your EEasy word list (words you don't know yet come first, wrong words go back to "Still learning"), and gives XP and coins
+- **Last City** (`games/last-city/`): a zombie survival adventure in English with 5 chapters. Missions, NPC dialogue, locked crates, gates and reading questions use the words from `js/vocab.js`; XP, coins and learned words are saved to the player's EEasy account
 - **Accounts**: everyone signs up with their own email and password, and their progress is saved online
 
 Topics: Travel, School & Uni, Work & Jobs, Tech & Social Media, Health & Sport, Environment, Everyday Life & Feelings (20 words each).
@@ -26,6 +27,7 @@ Topics: Travel, School & Uni, Work & Jobs, Tech & Social Media, Health & Sport, 
 | `game/index.html` | Word Party party game (one self-contained file) |
 | `games/mystery-files/` | Mystery Files detective game (`cases.js` = the stories, `game.js` = the game) |
 | `games/dungeon-explorer/` | Dungeon Explorer RPG (5 dungeon worlds, uses the word list, XP, coins and each user's progress) |
+| `games/last-city/` | Last City adventure (`data.js` = story, map and missions; `core.js` = saving and word learning; `world.js` = game rules; `render.js` = drawing; `ui.js` = screens and controls) |
 | `supabase/setup.sql` | Creates the database table (run once) |
 
 Until you add Supabase keys, the app runs in **demo mode**: it works, but progress is only saved on that one device and there are no accounts.
